@@ -10,12 +10,11 @@ import { optionalVisible, BASE, KNOWN_PRODUCT, goto } from './helpers';
  *  - Social proof indicators (reviews, ratings)
  */
 import { test, expect } from './fixtures';
-
+import { pageCheck, skipPageCheck } from './page-check';
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('21 · Trust signals', { tag: ["@full"] }, () => {
-
+test.describe('21 · Trust signals', { tag: ['@full'] }, () => {
   // ── Payment badges ────────────────────────────────────────────────────────
 
   test('payment method icons are visible (footer, cart, or product page)', async ({ page }) => {
@@ -62,83 +61,89 @@ test.describe('21 · Trust signals', { tag: ["@full"] }, () => {
 
   // ── Policies in footer ────────────────────────────────────────────────────
 
-  test('refund / return policy link is in the footer', async ({ page }) => {
+  test('homepage — shared trust checks', async ({ page }) => {
+    test.setTimeout(120000);
     await goto(page);
+    await pageCheck('refund / return policy link is in the footer', async step => {
+      const refundSel = [
+        'footer a[href*="refund"]',
+        'footer a[href*="return"]',
+        'footer a[href*="policies"]',
+        'footer a:has-text("Refund")',
+        'footer a:has-text("Return")',
+        'footer a:has-text("Върни")',
+        'footer a:has-text("Върнe")',
+        'footer a:has-text("Политика за връщане")',
+        'footer a:has-text("Рефунд")',
+      ].join(', ');
 
-    const refundSel = [
-      'footer a[href*="refund"]',
-      'footer a[href*="return"]',
-      'footer a[href*="policies"]',
-      'footer a:has-text("Refund")',
-      'footer a:has-text("Return")',
-      'footer a:has-text("Върни")',
-      'footer a:has-text("Върнe")',
-      'footer a:has-text("Политика за връщане")',
-      'footer a:has-text("Рефунд")',
-    ].join(', ');
+      const link = page.locator(refundSel).first();
+      if ((await link.count()) === 0) {
+        skipPageCheck(
+          step,
+          'refund / return policy link is in the footer',
+          'No return/refund policy link found in footer',
+        );
+        return;
+      }
+      await expect(link).toBeVisible();
+    });
+    await pageCheck('privacy policy link exists on site', async step => {
+      const privacySel = [
+        'a[href*="privacy"]',
+        'a:has-text("Privacy")',
+        'a:has-text("Поверителност")',
+        'a:has-text("Политика за поверителност")',
+      ].join(', ');
 
-    const link = page.locator(refundSel).first();
-    if ((await link.count()) === 0) {
-      test.skip(true, 'No return/refund policy link found in footer');
-      return;
-    }
-    await expect(link).toBeVisible();
-  });
+      const link = page.locator(privacySel).first();
+      if ((await link.count()) === 0) {
+        skipPageCheck(step, 'privacy policy link exists on site', 'No privacy policy link found');
+        return;
+      }
+      await expect(link).toBeVisible();
+    });
+    await pageCheck('contact information (email, phone, or form) is accessible', async step => {
+      const contactSel = [
+        'a[href^="mailto:"]',
+        'a[href^="tel:"]',
+        'a[href*="/pages/contact"]',
+        'a[href*="/pages/contacts"]',
+        'a[href*="contact"]',
+        '[class*="chat"]',
+        '[id*="chat"]',
+        'a:has-text("Contact")',
+        'a:has-text("Контакт")',
+        'a:has-text("Свържете се")',
+      ].join(', ');
 
-  test('privacy policy link exists on site', async ({ page }) => {
-    await goto(page);
-
-    const privacySel = [
-      'a[href*="privacy"]',
-      'a:has-text("Privacy")',
-      'a:has-text("Поверителност")',
-      'a:has-text("Политика за поверителност")',
-    ].join(', ');
-
-    const link = page.locator(privacySel).first();
-    if ((await link.count()) === 0) {
-      test.skip(true, 'No privacy policy link found');
-      return;
-    }
-    await expect(link).toBeVisible();
+      const contact = page.locator(contactSel).first();
+      if ((await contact.count()) === 0) {
+        skipPageCheck(
+          step,
+          'contact information (email, phone, or form) is accessible',
+          'No contact info or contact page link found',
+        );
+        return;
+      }
+      await expect(contact).toBeVisible();
+    });
+    await pageCheck('footer contains at least a copyright or company name', async step => {
+      const footer = page.locator('footer').first();
+      if ((await footer.count()) === 0) {
+        skipPageCheck(
+          step,
+          'footer contains at least a copyright or company name',
+          'No footer element found',
+        );
+        return;
+      }
+      const text = await footer.textContent();
+      expect(text?.trim().length ?? 0, 'Footer appears to be empty').toBeGreaterThan(10);
+    });
   });
 
   // ── Contact information ───────────────────────────────────────────────────
-
-  test('contact information (email, phone, or form) is accessible', async ({ page }) => {
-    await goto(page);
-
-    const contactSel = [
-      'a[href^="mailto:"]',
-      'a[href^="tel:"]',
-      'a[href*="/pages/contact"]',
-      'a[href*="/pages/contacts"]',
-      'a[href*="contact"]',
-      '[class*="chat"]',
-      '[id*="chat"]',
-      'a:has-text("Contact")',
-      'a:has-text("Контакт")',
-      'a:has-text("Свържете се")',
-    ].join(', ');
-
-    const contact = page.locator(contactSel).first();
-    if ((await contact.count()) === 0) {
-      test.skip(true, 'No contact info or contact page link found');
-      return;
-    }
-    await expect(contact).toBeVisible();
-  });
-
-  test('footer contains at least a copyright or company name', async ({ page }) => {
-    await goto(page);
-    const footer = page.locator('footer').first();
-    if ((await footer.count()) === 0) {
-      test.skip(true, 'No footer element found');
-      return;
-    }
-    const text = await footer.textContent();
-    expect(text?.trim().length ?? 0, 'Footer appears to be empty').toBeGreaterThan(10);
-  });
 
   // ── Product page trust elements ───────────────────────────────────────────
 

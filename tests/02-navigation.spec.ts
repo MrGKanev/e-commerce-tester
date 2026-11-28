@@ -1,35 +1,55 @@
 import { test, expect } from './fixtures';
+import { pageCheck, skipPageCheck } from './page-check';
 import { BASE, goto, internalLinks, MOBILE_MENU_TOGGLE_SEL } from './helpers';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Desktop navigation
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('02 · Desktop navigation', { tag: ["@full"] }, () => {
-  test('header contains at least 2 navigation links', async ({ page }) => {
+test.describe('02 · Desktop navigation', { tag: ['@full'] }, () => {
+  test('header — shared passive navigation checks', async ({ page }) => {
+    test.setTimeout(120000);
     await goto(page);
-    const links = page.locator(
-      'header nav a[href], .site-header nav a[href], [role="banner"] nav a[href]',
-    );
-    expect(await links.count(), 'Header nav has fewer than 2 links').toBeGreaterThanOrEqual(2);
-  });
-
-  test('all header nav links are visible and have non-empty text', async ({ page }) => {
-    await goto(page);
-    const links = page.locator(
-      'header nav a[href], .site-header nav a[href], [role="banner"] nav a[href]',
-    );
-    const count = await links.count();
-    for (let i = 0; i < count; i++) {
-      const link = links.nth(i);
-      const text = (await link.textContent())?.trim() ?? '';
-      const isVisible = await link.isVisible();
-      if (isVisible && text === '') {
-        // Icon-only links are OK if they have aria-label
-        const ariaLabel = await link.getAttribute('aria-label');
-        expect(ariaLabel, `Nav link #${i} has no text and no aria-label`).toBeTruthy();
+    await pageCheck('header contains at least 2 navigation links', async () => {
+      const links = page.locator(
+        'header nav a[href], .site-header nav a[href], [role="banner"] nav a[href]',
+      );
+      expect(await links.count(), 'Header nav has fewer than 2 links').toBeGreaterThanOrEqual(2);
+    });
+    await pageCheck('all header nav links are visible and have non-empty text', async () => {
+      const links = page.locator(
+        'header nav a[href], .site-header nav a[href], [role="banner"] nav a[href]',
+      );
+      const count = await links.count();
+      for (let i = 0; i < count; i++) {
+        const link = links.nth(i);
+        const text = (await link.textContent())?.trim() ?? '';
+        const isVisible = await link.isVisible();
+        if (isVisible && text === '') {
+          // Icon-only links are OK if they have aria-label
+          const ariaLabel = await link.getAttribute('aria-label');
+          expect(ariaLabel, `Nav link #${i} has no text and no aria-label`).toBeTruthy();
+        }
       }
-    }
+    });
+    await pageCheck('cart icon is visible in header and links to /cart', async () => {
+      const cartLink = page
+        .locator(
+          'header a[href="/cart"], .site-header a[href="/cart"], [aria-label*="Cart"], [aria-label*="cart"], [aria-label*="Количка"]',
+        )
+        .first();
+      await expect(cartLink).toBeVisible();
+      const href = await cartLink.getAttribute('href');
+      expect(href).toContain('cart');
+    });
+    await pageCheck('search icon/button is visible in header', async () => {
+      const searchEl = page
+        .locator(
+          'header button[aria-label*="Search"], header button[aria-label*="search"], header a[href*="/search"], .site-header [class*="search"], header [aria-label*="Търси"]',
+        )
+        .first();
+      await expect(searchEl).toBeVisible();
+    });
   });
 
   test('all header nav links respond without 404/500', async ({ page, request }) => {
@@ -39,9 +59,9 @@ test.describe('02 · Desktop navigation', { tag: ["@full"] }, () => {
 
     const failures: string[] = [];
     for (const path of links) {
-      const resp = await request
-        .get(`${BASE}${path}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })
-        ;
+      const resp = await request.get(`${BASE}${path}`, {
+        headers: { 'User-Agent': 'Mozilla/5.0' },
+      });
       const status = resp?.status() ?? 0;
       if (status >= 400) failures.push(`${path} → ${status}`);
     }
@@ -50,9 +70,7 @@ test.describe('02 · Desktop navigation', { tag: ["@full"] }, () => {
 
   test('clicking a nav link navigates to the correct page', async ({ page }) => {
     await goto(page);
-    const links = page.locator(
-      'header nav a[href^="/"], .site-header nav a[href^="/"]',
-    );
+    const links = page.locator('header nav a[href^="/"], .site-header nav a[href^="/"]');
     const count = await links.count();
     if (count === 0) test.skip(true, 'No internal nav links found');
 
@@ -68,8 +86,11 @@ test.describe('02 · Desktop navigation', { tag: ["@full"] }, () => {
         await link.click();
       } else {
         const [response] = await Promise.all([
-          page.waitForResponse(response => response.request().isNavigationRequest() &&
-            new URL(response.url()).pathname === new URL(href, BASE).pathname),
+          page.waitForResponse(
+            response =>
+              response.request().isNavigationRequest() &&
+              new URL(response.url()).pathname === new URL(href, BASE).pathname,
+          ),
           link.click(),
         ]);
         expect(response.status(), `Navigation to ${href} failed`).toBeLessThan(400);
@@ -77,10 +98,9 @@ test.describe('02 · Desktop navigation', { tag: ["@full"] }, () => {
       await expect(page).toHaveURL(url => url.pathname === new URL(href, BASE).pathname);
 
       const currentUrl = page.url();
-      expect(
-        currentUrl,
-        `After clicking "${href}" ended up on ${currentUrl}`,
-      ).toContain(href.replace(/\/$/, '').split('/').pop() ?? '');
+      expect(currentUrl, `After clicking "${href}" ended up on ${currentUrl}`).toContain(
+        href.replace(/\/$/, '').split('/').pop() ?? '',
+      );
 
       await page.goBack({ waitUntil: 'domcontentloaded' });
     }
@@ -101,9 +121,11 @@ test.describe('02 · Desktop navigation', { tag: ["@full"] }, () => {
     const trigger = dropdownTriggers.first();
     await trigger.hover();
 
-    const dropdown = page.locator(
-      'header nav li ul:visible, header [class*="dropdown"]:visible, .site-nav__dropdown:visible',
-    ).first();
+    const dropdown = page
+      .locator(
+        'header nav li ul:visible, header [class*="dropdown"]:visible, .site-nav__dropdown:visible',
+      )
+      .first();
 
     await expect(dropdown, 'Dropdown did not appear on hover').toBeVisible();
     const isVisible = true;
@@ -115,69 +137,54 @@ test.describe('02 · Desktop navigation', { tag: ["@full"] }, () => {
       expect(ddCount, 'Dropdown opened but has no links').toBeGreaterThan(0);
     }
   });
-
-  test('cart icon is visible in header and links to /cart', async ({ page }) => {
-    await goto(page);
-    const cartLink = page.locator(
-      'header a[href="/cart"], .site-header a[href="/cart"], [aria-label*="Cart"], [aria-label*="cart"], [aria-label*="Количка"]',
-    ).first();
-    await expect(cartLink).toBeVisible();
-    const href = await cartLink.getAttribute('href');
-    expect(href).toContain('cart');
-  });
-
-  test('search icon/button is visible in header', async ({ page }) => {
-    await goto(page);
-    const searchEl = page.locator(
-      'header button[aria-label*="Search"], header button[aria-label*="search"], header a[href*="/search"], .site-header [class*="search"], header [aria-label*="Търси"]',
-    ).first();
-    await expect(searchEl).toBeVisible();
-  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Footer navigation
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('02 · Footer navigation', { tag: ["@full"] }, () => {
-  test('footer has at least 3 links', async ({ page }) => {
+test.describe('02 · Footer navigation', { tag: ['@full'] }, () => {
+  test('footer — shared passive navigation checks', async ({ page, request }) => {
+    test.setTimeout(120000);
     await goto(page);
-    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-    const links = page.locator('footer a[href], .site-footer a[href]');
-    expect(await links.count(), 'Footer has fewer than 3 links').toBeGreaterThanOrEqual(3);
-  });
+    await pageCheck('footer has at least 3 links', async () => {
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      const links = page.locator('footer a[href], .site-footer a[href]');
+      expect(await links.count(), 'Footer has fewer than 3 links').toBeGreaterThanOrEqual(3);
+    });
+    await pageCheck('all footer links respond without 404/500', async () => {
+      const links = await internalLinks(page, 'footer, .site-footer');
 
-  test('all footer links respond without 404/500', async ({ page, request }) => {
-    await goto(page);
-    const links = await internalLinks(page, 'footer, .site-footer');
-
-    const failures: string[] = [];
-    for (const path of links) {
-      const resp = await request
-        .get(`${BASE}${path}`, { headers: { 'User-Agent': 'Mozilla/5.0' } })
-        ;
-      const status = resp?.status() ?? 0;
-      if (status >= 400) failures.push(`${path} → ${status}`);
-    }
-    expect(failures, `Broken footer links:\n${failures.join('\n')}`).toHaveLength(0);
-  });
-
-  test('footer social media links open in new tab or are external', async ({ page }) => {
-    await goto(page);
-    const socialLinks = page.locator(
-      'footer a[href*="facebook"], footer a[href*="instagram"], footer a[href*="tiktok"], footer a[href*="youtube"]',
-    );
-    const count = await socialLinks.count();
-    if (count === 0) {
-      test.skip(true, 'No social media links found in footer');
-      return;
-    }
-    // Just verify they have an href (not #)
-    for (let i = 0; i < count; i++) {
-      const href = await socialLinks.nth(i).getAttribute('href');
-      expect(href, `Social link #${i} has no href`).toBeTruthy();
-      expect(href, `Social link #${i} href is just "#"`).not.toBe('#');
-    }
+      const failures: string[] = [];
+      for (const path of links) {
+        const resp = await request.get(`${BASE}${path}`, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+        });
+        const status = resp?.status() ?? 0;
+        if (status >= 400) failures.push(`${path} → ${status}`);
+      }
+      expect(failures, `Broken footer links:\n${failures.join('\n')}`).toHaveLength(0);
+    });
+    await pageCheck('footer social media links open in new tab or are external', async step => {
+      const socialLinks = page.locator(
+        'footer a[href*="facebook"], footer a[href*="instagram"], footer a[href*="tiktok"], footer a[href*="youtube"]',
+      );
+      const count = await socialLinks.count();
+      if (count === 0) {
+        skipPageCheck(
+          step,
+          'footer social media links open in new tab or are external',
+          'No social media links found in footer',
+        );
+        return;
+      }
+      // Just verify they have an href (not #)
+      for (let i = 0; i < count; i++) {
+        const href = await socialLinks.nth(i).getAttribute('href');
+        expect(href, `Social link #${i} has no href`).toBeTruthy();
+        expect(href, `Social link #${i} href is just "#"`).not.toBe('#');
+      }
+    });
   });
 });
 
@@ -185,7 +192,7 @@ test.describe('02 · Footer navigation', { tag: ["@full"] }, () => {
 // Mobile navigation
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
+test.describe('02 · Mobile navigation', { tag: ['@full'] }, () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('hamburger/menu toggle button is visible on mobile', async ({ page }) => {
@@ -208,22 +215,20 @@ test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
     );
 
     // Menu should now be open — check for any of the open states
-    const menuOpen = page.locator(
-      '#menu-drawer, #mobile-menu, .mobile-nav, .mobile-navigation, [class*="mobile-menu"], [class*="nav-drawer"]',
-    ).first();
+    const menuOpen = page
+      .locator(
+        '#menu-drawer, #mobile-menu, .mobile-nav, .mobile-navigation, [class*="mobile-menu"], [class*="nav-drawer"]',
+      )
+      .first();
 
     // Either the menu container is visible or aria-expanded is true
     const isOpen = await menuOpen.isVisible();
     const isExpanded = await page
       .locator('[aria-expanded="true"]')
       .count()
-      .then((c) => c > 0)
-      ;
+      .then(c => c > 0);
 
-    expect(
-      isOpen || isExpanded,
-      'Mobile menu did not open after clicking toggle',
-    ).toBe(true);
+    expect(isOpen || isExpanded, 'Mobile menu did not open after clicking toggle').toBe(true);
   });
 
   test('mobile menu shows navigation links when open', async ({ page }) => {
@@ -259,9 +264,11 @@ test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
     );
 
     // Try close button first
-    const closeBtn = page.locator(
-      '[aria-label*="Close"], [aria-label*="close"], [aria-label*="Затвори"], button.drawer__close, .mobile-nav__close, details > summary:first-child',
-    ).first();
+    const closeBtn = page
+      .locator(
+        '[aria-label*="Close"], [aria-label*="close"], [aria-label*="Затвори"], button.drawer__close, .mobile-nav__close, details > summary:first-child',
+      )
+      .first();
 
     if (await closeBtn.isVisible()) {
       await closeBtn.click();
@@ -269,11 +276,9 @@ test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
       // Try pressing Escape
       await page.keyboard.press('Escape');
     }
-    await page.waitForFunction(
-      () => !document.querySelector('#menu-drawer[open]'),
-      null,
-      { timeout: 2000 },
-    );
+    await page.waitForFunction(() => !document.querySelector('#menu-drawer[open]'), null, {
+      timeout: 2000,
+    });
 
     // Verify menu is no longer fully visible / blocking content
     const expandedCount = await page.locator('[aria-expanded="true"]').count();
@@ -290,7 +295,7 @@ test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
       await toggle.click();
       await page.waitForFunction(
         () => !!document.querySelector('#menu-drawer[open], [aria-expanded="true"]'),
-      null,
+        null,
         { timeout: 2000 },
       );
     }
@@ -325,15 +330,13 @@ test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
       await toggle.click();
       await page.waitForFunction(
         () => !!document.querySelector('#menu-drawer[open], [aria-expanded="true"]'),
-      null,
+        null,
         { timeout: 2000 },
       );
       await page.keyboard.press('Escape');
-      await page.waitForFunction(
-        () => !document.querySelector('#menu-drawer[open]'),
-      null,
-        { timeout: 2000 },
-      );
+      await page.waitForFunction(() => !document.querySelector('#menu-drawer[open]'), null, {
+        timeout: 2000,
+      });
     }
 
     // Check main content is accessible
@@ -343,7 +346,9 @@ test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
     // Check the body doesn't still have a scroll-lock class (menu open indicator)
     const bodyClasses = await page.evaluate(() => document.body.className);
     const hasScrollLock = /overflow-hidden|no-scroll|menu-open|drawer-open/i.test(bodyClasses);
-    expect(hasScrollLock, `Body still has scroll-lock class after menu close: ${bodyClasses}`).toBe(false);
+    expect(hasScrollLock, `Body still has scroll-lock class after menu close: ${bodyClasses}`).toBe(
+      false,
+    );
   });
 });
 
@@ -351,7 +356,7 @@ test.describe('02 · Mobile navigation', { tag: ["@full"] }, () => {
 // Error pages
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('02 · Error pages', { tag: ["@full"] }, () => {
+test.describe('02 · Error pages', { tag: ['@full'] }, () => {
   test('404 page shows a custom message (not blank)', async ({ page }) => {
     await page.goto(`${BASE}/this-page-does-not-exist-12345`, {
       waitUntil: 'domcontentloaded',

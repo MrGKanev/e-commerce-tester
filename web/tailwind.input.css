@@ -59,3 +59,5 @@
 @source '../checks/modern-web-control-clipping-matrix.spec.ts';
 @source '../scripts/check-shared-visits.js';
 @source '../scripts/check-visit-groups.js';
+
+@source '../scripts/check-optimization-batch2.js';

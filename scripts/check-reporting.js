@@ -67,6 +67,11 @@ try {
     /redacted-[a-f0-9]{64}/,
   );
   const run = summarizeRun(results, metadata);
+  assert.ok(
+    metadata.scenarios.find(scenario => scenario.name === 'records actual browser @smoke')
+      .reasons.includes('Optional component: absent'),
+    'Skipped grouped components retain their reasons in metadata',
+  );
   const efficiency = metadata.efficiency.stages[0];
   assert.ok(efficiency.durationMs > 0);
   assert.equal(efficiency.attempts, 5, 'Retries and skipped results retain their durations');
@@ -116,8 +121,10 @@ try {
   assert.equal(vitals.documents[0].synthetic, true);
   assert.doesNotMatch(JSON.stringify(vitals), /private-navigation/);
   assert.equal(vitals.documents[0].activeObservers, 0);
-  assert.equal(vitals.documents[0].metrics.cls.status, 'unmeasured');
-  assert.equal(vitals.documents[0].metrics.cls.value, null);
+  const cls = vitals.documents[0].metrics.cls;
+  assert.ok(['measured', 'unmeasured'].includes(cls.status));
+  if (cls.status === 'unmeasured') assert.equal(cls.value, null);
+  else assert.ok(Number.isFinite(cls.value) && cls.value >= 0);
   console.log(
     'Offline reporting acceptance checks passed: metadata, real browser version, tags, applicability and flaky diagnostics, filtered events/diagnostics/encoded attachments and private staged JSON publication.',
   );

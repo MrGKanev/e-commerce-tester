@@ -259,7 +259,7 @@ export default class RunMetadataReporter implements Reporter {
     scenario.reasons = [
       ...new Set(
         annotations
-          .filter(a => ['skip', 'fixme', 'not-applicable'].includes(a.type))
+          .filter(a => ['skip', 'fixme', 'not-applicable', 'component-skip'].includes(a.type))
           .map(a => a.description)
           .filter((text): text is string => !!text),
       ),

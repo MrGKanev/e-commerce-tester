@@ -9,7 +9,7 @@ import { waitForContent, BASE } from './helpers';
  *  - OWASP Secure Headers Project
  *  - Google Security Score (2026 criteria)
  */
-import { pageCheck } from './page-check';
+import { pageCheck, skipPageCheck } from './page-check';
 import { test, expect } from './fixtures';
 
 // ─── Shared: fetch headers once per describe block ───────────────────────────
@@ -125,50 +125,55 @@ test.describe('20 · Security headers', { tag: ['@full'] }, () => {
 
   // ── Cookie flags ──────────────────────────────────────────────────────────
 
-  test('session cookies have Secure flag on HTTPS', async ({ page }) => {
-    if (!BASE.startsWith('https://')) {
-      test.skip(true, 'Not on HTTPS');
-      return;
-    }
-
+  test('homepage — shared cookie flag checks', async ({ page }) => {
+    test.setTimeout(test.info().timeout * 2);
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     const cookies = await page.context().cookies();
-    const sessionCookies = cookies.filter(c => /session|cart|_secure|shopify/i.test(c.name));
+    await pageCheck('session cookies have Secure flag on HTTPS', async step => {
+      if (!BASE.startsWith('https://')) {
+        skipPageCheck(step, 'session cookies have Secure flag on HTTPS', 'Not on HTTPS');
+        return;
+      }
+      const sessionCookies = cookies.filter(c => /session|cart|_secure|shopify/i.test(c.name));
 
-    if (sessionCookies.length === 0) {
-      test.skip(true, 'No session/cart cookies found to inspect');
-      return;
-    }
+      if (sessionCookies.length === 0) {
+        skipPageCheck(
+          step,
+          'session cookies have Secure flag on HTTPS',
+          'No session/cart cookies found to inspect',
+        );
+        return;
+      }
 
-    const insecure = sessionCookies.filter(c => !c.secure).map(c => c.name);
-    expect(insecure, `Session cookies without Secure flag: ${insecure.join(', ')}`).toHaveLength(0);
-  });
+      const insecure = sessionCookies.filter(c => !c.secure).map(c => c.name);
+      expect(insecure, `Session cookies without Secure flag: ${insecure.join(', ')}`).toHaveLength(
+        0,
+      );
+    });
+    await pageCheck('cookies have SameSite attribute set', async step => {
+      const shopifyCookies = cookies.filter(c => /shopify|cart|session/i.test(c.name));
 
-  test('cookies have SameSite attribute set', async ({ page }) => {
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    const cookies = await page.context().cookies();
-    const shopifyCookies = cookies.filter(c => /shopify|cart|session/i.test(c.name));
+      if (shopifyCookies.length === 0) {
+        skipPageCheck(step, 'cookies have SameSite attribute set', 'No Shopify cookies found');
+        return;
+      }
 
-    if (shopifyCookies.length === 0) {
-      test.skip(true, 'No Shopify cookies found');
-      return;
-    }
+      const noSameSite = shopifyCookies
+        .filter(c => !c.sameSite || c.sameSite === 'None')
+        .map(c => c.name);
 
-    const noSameSite = shopifyCookies
-      .filter(c => !c.sameSite || c.sameSite === 'None')
-      .map(c => c.name);
-
-    if (noSameSite.length > 0) {
-      console.warn(`Cookies with SameSite=None or unset: ${noSameSite.join(', ')}`);
-    }
-    // Soft check — SameSite=None is acceptable if paired with Secure
-    const problematic = shopifyCookies
-      .filter(c => (!c.sameSite || c.sameSite === 'None') && !c.secure)
-      .map(c => c.name);
-    expect(
-      problematic,
-      `Cookies with SameSite=None without Secure flag: ${problematic.join(', ')}`,
-    ).toHaveLength(0);
+      if (noSameSite.length > 0) {
+        console.warn(`Cookies with SameSite=None or unset: ${noSameSite.join(', ')}`);
+      }
+      // Soft check — SameSite=None is acceptable if paired with Secure
+      const problematic = shopifyCookies
+        .filter(c => (!c.sameSite || c.sameSite === 'None') && !c.secure)
+        .map(c => c.name);
+      expect(
+        problematic,
+        `Cookies with SameSite=None without Secure flag: ${problematic.join(', ')}`,
+      ).toHaveLength(0);
+    });
   });
 
   // ── Server information disclosure ─────────────────────────────────────────

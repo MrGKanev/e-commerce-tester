@@ -3,6 +3,7 @@ import { controlEvent } from '../config/control-events';
 import { test, expect } from '../tests/fixtures';
 
 test('records actual browser @smoke', async ({ page }, testInfo) => {
+  testInfo.annotations.push({ type: 'component-skip', description: 'Optional component: absent' });
   await page.route('http://127.0.0.1:45982/**', route =>
     route.fulfill({ contentType: 'text/html', body: '<main>Offline report check</main>' }),
   );

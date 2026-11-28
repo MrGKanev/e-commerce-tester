@@ -1,4 +1,10 @@
-import { optionalVisible, BASE, KNOWN_PRODUCT, KNOWN_PRODUCTS, fetchProductHandles } from './helpers';
+import {
+  optionalVisible,
+  BASE,
+  KNOWN_PRODUCT,
+  KNOWN_PRODUCTS,
+  fetchProductHandles,
+} from './helpers';
 /**
  * 27 · Cross-sell & upsell
  *
@@ -7,7 +13,7 @@ import { optionalVisible, BASE, KNOWN_PRODUCT, KNOWN_PRODUCTS, fetchProductHandl
  * All tests soft-skip if the widget is absent — it's an optional theme feature.
  */
 import { test, expect } from './fixtures';
-
+import { pageCheck, skipPageCheck } from './page-check';
 
 // ── Selectors ─────────────────────────────────────────────────────────────────
 
@@ -23,6 +29,11 @@ const RELATED_PRODUCTS_SEL = [
   '.complementary-products',
   '.product__recommendations',
 ].join(', ');
+
+const recommendationDescendants = (selector: string) =>
+  RELATED_PRODUCTS_SEL.split(', ')
+    .map(root => `${root} ${selector}`)
+    .join(', ');
 
 const FREQUENTLY_BOUGHT_SEL = [
   '.frequently-bought-together',
@@ -58,107 +69,125 @@ const RECO_PRODUCT_CARD_SEL = [
 async function waitForRecommendations(page: import('@playwright/test').Page): Promise<boolean> {
   const container = page.locator(RELATED_PRODUCTS_SEL).first();
   if (!(await optionalVisible(container, 5000))) return false;
-  await expect(container.locator('a[href*="/products/"]').first(), 'Recommendations did not render products').toBeVisible();
+  await expect(
+    container.locator('a[href*="/products/"]').first(),
+    'Recommendations did not render products',
+  ).toBeVisible();
   return true;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('27 · Cross-sell & upsell', { tag: ["@full"] }, () => {
-
+test.describe('27 · Cross-sell & upsell', { tag: ['@full'] }, () => {
   // ── Related products section ───────────────────────────────────────────────
 
-  test('product page has a related products / recommendations section', async ({ page }) => {
+  test('product — shared recommendation checks', async ({ page }) => {
+    test.setTimeout(150000);
     await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-    const found = await waitForRecommendations(page);
+    let ready: Promise<boolean> | undefined;
+    const recommendations = () => (ready ??= waitForRecommendations(page));
+    await pageCheck('product page has a related products / recommendations section', async step => {
+      const found = await recommendations();
 
-    if (!found) {
-      test.skip(true, 'No product recommendations section — feature may not be enabled');
-      return;
-    }
+      if (!found) {
+        skipPageCheck(
+          step,
+          'product page has a related products / recommendations section',
+          'No product recommendations section — feature may not be enabled',
+        );
+        return;
+      }
 
-    await expect(page.locator(RELATED_PRODUCTS_SEL).first()).toBeVisible();
-  });
+      await expect(page.locator(RELATED_PRODUCTS_SEL).first()).toBeVisible();
+    });
+    await pageCheck('recommendations section contains at least one product card', async step => {
+      await recommendations();
 
-  test('recommendations section contains at least one product card', async ({ page }) => {
-    await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-    await waitForRecommendations(page);
+      const container = page.locator(RELATED_PRODUCTS_SEL).first();
+      if ((await container.count()) === 0) {
+        skipPageCheck(
+          step,
+          'recommendations section contains at least one product card',
+          'No recommendations section',
+        );
+        return;
+      }
 
-    const container = page.locator(RELATED_PRODUCTS_SEL).first();
-    if ((await container.count()) === 0) {
-      test.skip(true, 'No recommendations section');
-      return;
-    }
+      const cards = page.locator(RECO_PRODUCT_CARD_SEL);
+      if ((await cards.count()) === 0) {
+        skipPageCheck(
+          step,
+          'recommendations section contains at least one product card',
+          'Recommendations section exists but contains no product cards yet',
+        );
+        return;
+      }
 
-    const cards = page.locator(RECO_PRODUCT_CARD_SEL);
-    if ((await cards.count()) === 0) {
-      test.skip(true, 'Recommendations section exists but contains no product cards yet');
-      return;
-    }
+      await expect(cards.first()).toBeVisible();
+      expect(await cards.count()).toBeGreaterThanOrEqual(1);
+    });
+    await pageCheck('recommended product cards have valid /products/ links', async step => {
+      await recommendations();
 
-    await expect(cards.first()).toBeVisible();
-    expect(await cards.count()).toBeGreaterThanOrEqual(1);
-  });
+      const links = page.locator(recommendationDescendants('a[href*="/products/"]'));
+      if ((await links.count()) === 0) {
+        skipPageCheck(
+          step,
+          'recommended product cards have valid /products/ links',
+          'No product links found in recommendations',
+        );
+        return;
+      }
 
-  test('recommended product cards have valid /products/ links', async ({ page }) => {
-    await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-    await waitForRecommendations(page);
+      const hrefs = await links
+        .all()
+        .then(els => Promise.all(els.map(el => el.getAttribute('href'))));
 
-    const links = page.locator(`${RELATED_PRODUCTS_SEL} a[href*="/products/"]`);
-    if ((await links.count()) === 0) {
-      test.skip(true, 'No product links found in recommendations');
-      return;
-    }
+      const invalid = hrefs.filter(h => h && !h.includes('/products/'));
+      expect(
+        invalid,
+        `Recommendation links with unexpected paths: ${invalid.join(', ')}`,
+      ).toHaveLength(0);
+    });
+    await pageCheck('recommended products do not include the current product', async () => {
+      const currentHandle = KNOWN_PRODUCTS[0].handle;
+      await recommendations();
 
-    const hrefs = await links.all().then(els =>
-      Promise.all(els.map(el => el.getAttribute('href'))),
-    );
+      const links = await page.$$eval(
+        recommendationDescendants('a[href*="/products/"]'),
+        (els, handle) =>
+          (els as HTMLAnchorElement[])
+            .map(el => el.getAttribute('href') ?? '')
+            .filter(h => h.includes(`/products/${handle}`)),
+        currentHandle,
+      );
 
-    const invalid = hrefs.filter(h => h && !h.includes('/products/'));
-    expect(
-      invalid,
-      `Recommendation links with unexpected paths: ${invalid.join(', ')}`,
-    ).toHaveLength(0);
-  });
+      expect(
+        links,
+        `Current product appears in its own recommendations: ${links.join(', ')}`,
+      ).toHaveLength(0);
+    });
+    await pageCheck('recommended product images are not broken', async step => {
+      await recommendations();
 
-  test('recommended products do not include the current product', async ({ page }) => {
-    await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-    const currentHandle = KNOWN_PRODUCTS[0].handle;
-    await waitForRecommendations(page);
+      const container = page.locator(RELATED_PRODUCTS_SEL).first();
+      if ((await container.count()) === 0) {
+        skipPageCheck(
+          step,
+          'recommended product images are not broken',
+          'No recommendations section',
+        );
+        return;
+      }
 
-    const links = await page.$$eval(
-      `${RELATED_PRODUCTS_SEL} a[href*="/products/"]`,
-      (els, handle) =>
-        (els as HTMLAnchorElement[])
-          .map(el => el.getAttribute('href') ?? '')
-          .filter(h => h.includes(`/products/${handle}`)),
-      currentHandle,
-    );
+      const broken = await page.$$eval(recommendationDescendants('img'), imgs =>
+        (imgs as HTMLImageElement[])
+          .filter(img => img.complete && img.naturalWidth === 0)
+          .map(img => img.src || '(no src)'),
+      );
 
-    expect(
-      links,
-      `Current product appears in its own recommendations: ${links.join(', ')}`,
-    ).toHaveLength(0);
-  });
-
-  test('recommended product images are not broken', async ({ page }) => {
-    await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-    await waitForRecommendations(page);
-
-    const container = page.locator(RELATED_PRODUCTS_SEL).first();
-    if ((await container.count()) === 0) {
-      test.skip(true, 'No recommendations section');
-      return;
-    }
-
-    const broken = await page.$$eval(
-      `${RELATED_PRODUCTS_SEL} img`,
-      imgs => (imgs as HTMLImageElement[])
-        .filter(img => img.complete && img.naturalWidth === 0)
-        .map(img => img.src || '(no src)'),
-    );
-
-    expect(broken, `Broken images in recommendations: ${broken.join(', ')}`).toHaveLength(0);
+      expect(broken, `Broken images in recommendations: ${broken.join(', ')}`).toHaveLength(0);
+    });
   });
 
   // ── Shopify Recommendations API ────────────────────────────────────────────
@@ -168,8 +197,7 @@ test.describe('27 · Cross-sell & upsell', { tag: ["@full"] }, () => {
     const productId = await request
       .get(`${BASE}/products/${products[0].handle}.js`)
       .then(r => r.json())
-      .then((data: { id?: number }) => data.id)
-      ;
+      .then((data: { id?: number }) => data.id);
 
     if (!productId) {
       test.skip(true, 'Could not resolve product ID for API call');
@@ -181,7 +209,7 @@ test.describe('27 · Cross-sell & upsell', { tag: ["@full"] }, () => {
     );
     expect(resp.status(), 'Recommendations API returned non-200').toBe(200);
 
-    const body = await resp.json() as { products?: unknown[] };
+    const body = (await resp.json()) as { products?: unknown[] };
     expect(Array.isArray(body.products)).toBe(true);
   });
 
@@ -219,7 +247,9 @@ test.describe('27 · Cross-sell & upsell', { tag: ["@full"] }, () => {
 
   // ── Multiple products checked ──────────────────────────────────────────────
 
-  test('recommendations are visible on at least one product from the catalogue', async ({ page }) => {
+  test('recommendations are visible on at least one product from the catalogue', async ({
+    page,
+  }) => {
     const products = await fetchProductHandles(5);
     let foundOn = '';
 

@@ -6,6 +6,7 @@
  */
 import { test, expect, type Page } from './fixtures';
 import { BASE, goto } from './helpers';
+import { pageCheck } from './page-check';
 
 const PRODUCT_GRID_SEL = [
   '.product-card',
@@ -28,32 +29,35 @@ async function getFirstCollectionUrl(page: Page): Promise<string | null> {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('19 · Filters & sorting', { tag: ["@full"] }, () => {
-
+test.describe('19 · Filters & sorting', { tag: ['@full'] }, () => {
   // ── Sort by ──────────────────────────────────────────────────────────────
 
   const SORT_OPTIONS = [
-    { label: 'price ascending',  param: 'price-ascending' },
+    { label: 'price ascending', param: 'price-ascending' },
     { label: 'price descending', param: 'price-descending' },
-    { label: 'title A→Z',        param: 'title-ascending' },
-    { label: 'title Z→A',        param: 'title-descending' },
-    { label: 'newest',           param: 'created-descending' },
+    { label: 'title A→Z', param: 'title-ascending' },
+    { label: 'title Z→A', param: 'title-descending' },
+    { label: 'newest', param: 'created-descending' },
   ];
 
-  for (const { label, param } of SORT_OPTIONS) {
-    test(`sort_by=${param} — collection page still shows products`, async ({ page }) => {
-      const collectionUrl = await getFirstCollectionUrl(page);
-      if (!collectionUrl) test.skip(true, 'No collection link found on homepage');
-
-      const sortUrl = `${collectionUrl}?sort_by=${param}`;
-      const resp = await page.goto(sortUrl, { waitUntil: 'domcontentloaded' });
-      expect(resp?.status(), `${label}: collection returned ${resp?.status()}`).toBeLessThan(400);
-
-      const cards = page.locator(PRODUCT_GRID_SEL);
-      await expect(cards.first()).toBeVisible({ timeout: 10_000 });
-      expect(await cards.count(), `${label}: no products visible after sort`).toBeGreaterThan(0);
-    });
-  }
+  test('collection — shared sort discovery', async ({ page }) => {
+    test.setTimeout(test.info().timeout * SORT_OPTIONS.length);
+    const collectionUrl = await getFirstCollectionUrl(page);
+    if (!collectionUrl) {
+      test.skip(true, 'No collection link found on homepage');
+      return;
+    }
+    for (const { label, param } of SORT_OPTIONS) {
+      await pageCheck(`sort_by=${param} — collection page still shows products`, async () => {
+        const sortUrl = `${collectionUrl}?sort_by=${param}`;
+        const resp = await page.goto(sortUrl, { waitUntil: 'domcontentloaded' });
+        expect(resp?.status(), `${label}: collection returned ${resp?.status()}`).toBeLessThan(400);
+        const cards = page.locator(PRODUCT_GRID_SEL);
+        await expect(cards.first()).toBeVisible({ timeout: 10_000 });
+        expect(await cards.count(), `${label}: no products visible after sort`).toBeGreaterThan(0);
+      });
+    }
+  });
 
   test('sort param is preserved in the URL after navigation', async ({ page }) => {
     const collectionUrl = await getFirstCollectionUrl(page);
@@ -61,12 +65,17 @@ test.describe('19 · Filters & sorting', { tag: ["@full"] }, () => {
 
     await page.goto(`${collectionUrl}?sort_by=price-ascending`, { waitUntil: 'domcontentloaded' });
     const url = new URL(page.url());
-    expect(url.searchParams.get('sort_by'), 'sort_by param was stripped from URL').toBe('price-ascending');
+    expect(url.searchParams.get('sort_by'), 'sort_by param was stripped from URL').toBe(
+      'price-ascending',
+    );
   });
 
   test('collection sort UI dropdown exists (if rendered)', async ({ page }) => {
     const collectionUrl = await getFirstCollectionUrl(page);
-    if (!collectionUrl) { test.skip(true, 'No collection link found'); return; }
+    if (!collectionUrl) {
+      test.skip(true, 'No collection link found');
+      return;
+    }
 
     await page.goto(collectionUrl, { waitUntil: 'domcontentloaded' });
 
@@ -94,21 +103,26 @@ test.describe('19 · Filters & sorting', { tag: ["@full"] }, () => {
 
   test('filter by tag URL returns a valid collection page', async ({ page }) => {
     const collectionUrl = await getFirstCollectionUrl(page);
-    if (!collectionUrl) { test.skip(true, 'No collection link found'); return; }
+    if (!collectionUrl) {
+      test.skip(true, 'No collection link found');
+      return;
+    }
 
     // Shopify tag filter URL pattern: /collections/{handle}/{tag}
     // We can discover available tags from the page links
     await page.goto(collectionUrl, { waitUntil: 'domcontentloaded' });
 
-    const tagLink = page.locator(
-      'a[href*="/collections/"][href*="/collections/"][href$=""],' +
-      'a[href*="filter.p.tag"], a[href*="/+"], [data-tag] a',
-    ).first();
+    const tagLink = page
+      .locator(
+        'a[href*="/collections/"][href*="/collections/"][href$=""],' +
+          'a[href*="filter.p.tag"], a[href*="/+"], [data-tag] a',
+      )
+      .first();
 
     // Also look for filter facet links
-    const facetLink = page.locator(
-      'a[href*="filter"], [class*="filter"] a[href*="/collections/"]',
-    ).first();
+    const facetLink = page
+      .locator('a[href*="filter"], [class*="filter"] a[href*="/collections/"]')
+      .first();
 
     const filterLink = (await tagLink.count()) > 0 ? tagLink : facetLink;
     if ((await filterLink.count()) === 0) {
@@ -163,7 +177,9 @@ test.describe('19 · Filters & sorting', { tag: ["@full"] }, () => {
 
   // ── Pagination / load more ────────────────────────────────────────────────
 
-  test('collection shows pagination or load-more when there are many products', async ({ page }) => {
+  test('collection shows pagination or load-more when there are many products', async ({
+    page,
+  }) => {
     const collectionUrl = await getFirstCollectionUrl(page);
     if (!collectionUrl) test.skip(true, 'No collection link found');
 
