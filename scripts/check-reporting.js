@@ -73,6 +73,13 @@ try {
   assert.equal(efficiency.documentRequests, 1);
   assert.equal(efficiency.browserRequests, 1);
   assert.equal(efficiency.apiRequests, 0);
+  const attempts = metadata.scenarios.flatMap(scenario => scenario.attempts);
+  assert.equal(efficiency.durationMs, attempts.reduce((sum, attempt) => sum + attempt.durationMs, 0));
+  for (const field of ['browserRequests', 'documentRequests', 'apiRequests'])
+    assert.equal(
+      efficiency[field],
+      attempts.reduce((sum, attempt) => sum + (attempt.traffic?.[field] || 0), 0),
+    );
   assert.equal(
     efficiency.measuredAttempts,
     5,

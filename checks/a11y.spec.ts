@@ -3,8 +3,41 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { auditOverlay, auditVariantPicker } from '../tests/a11y-dynamic';
 import { A11Y_CHECKS, auditA11yExtras, type A11yCheck } from '../tests/a11y-extras';
+import AxeBuilder from '@axe-core/playwright';
+import { HOMEPAGE_AXE_GROUPS, homepageAxeGroups } from '../tests/homepage-axe';
 
 const tailwind = fs.readFileSync(path.resolve(__dirname, '../web/tailwind.css'), 'utf8');
+
+test('shared homepage axe rules retain separate scan findings and exclusions', async ({ page }) => {
+  await page.setContent(`<!doctype html><html lang="en"><head><title>Fixture</title><style>${tailwind}</style></head><body class="bg-white">
+    <main><h1>Store</h1><h3>Skipped heading level</h3><img src="data:," id="missing-alt">
+    <p class="text-[#999999]">Low contrast text</p>
+    <button id="missing-name"></button><div id="chat"><button id="excluded"></button></div></main>
+    </body></html>`);
+  const excludes = ['[id*="chat"]', 'iframe'];
+  const shared = homepageAxeGroups(page, excludes);
+  for (const group of Object.keys(HOMEPAGE_AXE_GROUPS) as Array<keyof typeof HOMEPAGE_AXE_GROUPS>) {
+    const separate = await new AxeBuilder({ page })
+      .withRules([...HOMEPAGE_AXE_GROUPS[group]])
+      .exclude(excludes)
+      .analyze();
+    const findings = await shared(group);
+    const normalized = (violations: typeof findings) =>
+      violations.map(({ id, impact, nodes }) => ({
+        id,
+        impact,
+        nodes: nodes.map(({ target }) => target),
+      }));
+    expect(normalized(findings), group).toEqual(normalized(separate.violations));
+    if (group === 'images') expect(findings.map(item => item.id)).toContain('image-alt');
+    if (group === 'names') {
+      expect(findings.map(item => item.id)).toContain('button-name');
+      expect(JSON.stringify(findings)).not.toContain('id="excluded"');
+    }
+    if (group === 'headings') expect(findings.map(item => item.id)).toContain('heading-order');
+    if (group === 'contrast') expect(findings.map(item => item.id)).toContain('color-contrast');
+  }
+});
 
 const good = `<!doctype html><html lang="bg"><head><title>Добра страница</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -7,6 +7,7 @@ import { test, expect } from './fixtures';
 import AxeBuilder from '@axe-core/playwright';
 import { pageCheck } from './page-check';
 import { BASE, goto, KNOWN_PRODUCT } from './helpers';
+import { homepageAxeGroups } from './homepage-axe';
 
 // Exclude third-party widgets that we cannot fix (chat, consent banners, etc.)
 const THIRD_PARTY_EXCLUDES = [
@@ -35,6 +36,7 @@ test.describe('11 · Accessibility (axe)', { tag: ['@full'] }, () => {
 
   test('homepage — shared axe checks', async ({ page }) => {
     await goto(page);
+    const targeted = homepageAxeGroups(page, THIRD_PARTY_EXCLUDES);
     await pageCheck('homepage — axe violation count stays within threshold', async () => {
       const results = await new AxeBuilder({ page })
         .withTags(WCAG_TAGS)
@@ -55,58 +57,46 @@ test.describe('11 · Accessibility (axe)', { tag: ['@full'] }, () => {
       );
     });
     await pageCheck('homepage — all images have alt text', async () => {
-      const results = await new AxeBuilder({ page })
-        .withRules(['image-alt'])
-        .exclude(THIRD_PARTY_EXCLUDES)
-        .analyze();
+      const violations = await targeted('images');
 
       expect(
-        results.violations.length,
-        `Images missing alt text:\n  ${results.violations.flatMap(v => v.nodes.map((n: { html: string }) => n.html)).join('\n  ')}`,
+        violations.length,
+        `Images missing alt text:\n  ${violations.flatMap(v => v.nodes.map((n: { html: string }) => n.html)).join('\n  ')}`,
       ).toBe(0);
     });
     await pageCheck('homepage — interactive elements have accessible names', async () => {
-      const results = await new AxeBuilder({ page })
-        .withRules(['button-name', 'link-name', 'input-button-name'])
-        .exclude(THIRD_PARTY_EXCLUDES)
-        .analyze();
+      const violations = await targeted('names');
 
       expect(
-        results.violations.length,
-        `Interactive elements without accessible names:\n  ${formatViolations(results.violations as Violation[])}`,
+        violations.length,
+        `Interactive elements without accessible names:\n  ${formatViolations(violations as Violation[])}`,
       ).toBe(0);
     });
     await pageCheck('homepage — page has proper heading hierarchy', async () => {
-      const results = await new AxeBuilder({ page })
-        .withRules(['heading-order', 'page-has-heading-one'])
-        .exclude(THIRD_PARTY_EXCLUDES)
-        .analyze();
+      const violations = await targeted('headings');
 
-      if (results.violations.length > 0) {
-        console.log('Heading issues:', formatViolations(results.violations as Violation[]));
+      if (violations.length > 0) {
+        console.log('Heading issues:', formatViolations(violations as Violation[]));
       }
 
       // Heading order is a best-practice, not a blocker — warn but don't fail
-      const criticalHeadingIssues = results.violations.filter(
+      const criticalHeadingIssues = violations.filter(
         v => v.impact === 'critical' || v.impact === 'serious',
       );
       expect(criticalHeadingIssues.length).toBe(0);
     });
     await pageCheck('homepage — color contrast meets WCAG AA', async () => {
-      const results = await new AxeBuilder({ page })
-        .withRules(['color-contrast'])
-        .exclude(THIRD_PARTY_EXCLUDES)
-        .analyze();
+      const violations = await targeted('contrast');
 
-      if (results.violations.length > 0) {
+      if (violations.length > 0) {
         console.log(
-          `Color contrast issues (${results.violations[0]?.nodes?.length ?? 0} elements):`,
-          formatViolations(results.violations as Violation[]),
+          `Color contrast issues (${violations[0]?.nodes?.length ?? 0} elements):`,
+          formatViolations(violations as Violation[]),
         );
       }
 
       // Contrast is often a design decision — log but allow up to 5 instances
-      expect(results.violations.flatMap(v => v.nodes).length).toBeLessThanOrEqual(
+      expect(violations.flatMap(v => v.nodes).length).toBeLessThanOrEqual(
         settings.thresholds.accessibility.maxContrastNodes,
       );
     });

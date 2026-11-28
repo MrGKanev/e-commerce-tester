@@ -133,7 +133,7 @@ test('one worker preserves FIFO, removes waiting tasks and stops active process 
   );
   const detail = await waitFor(async () => {
     const value = await (await fetch(f.origin + '/api/runs/details?id=' + first)).json();
-    return value.events?.length ? value : null;
+    return value.events?.length && /fixture runner started/.test(value.log) ? value : null;
   });
   assert.equal(detail.events[0].title, 'Local fixture');
   assert.match(detail.log, /fixture runner started/);
