@@ -1,5 +1,6 @@
 import { addProductToCart, cartAction, BASE, KNOWN_PRODUCTS, CART_ITEMS_SEL } from './helpers';
 import { test, expect } from './fixtures';
+import { pageCheck, skipPageCheck } from './page-check';
 import { verifyEmptyCart } from './storefront-assertions';
 import { CommerceUnverified } from '../scripts/storefront-model';
 
@@ -54,38 +55,73 @@ test.describe('05 · Cart', { tag: ['@full'] }, () => {
     expect(count, 'Cart is empty after adding product').toBeGreaterThan(0);
   });
 
-  test('cart shows product name after adding', async ({ page }) => {
+  test('cart — shared populated cart checks', async ({ page }) => {
+    test.setTimeout(test.info().timeout * 4);
     const added = await addKnownProductToCart(page);
     if (!added) test.skip(true, 'Configured product is sold out');
+    await pageCheck('cart shows product name after adding', async () => {
+      const cartText = await page.textContent('body');
+      // Z1 product handle should appear somewhere on the cart page
+      const hasProductName =
+        cartText?.toLowerCase().includes(KNOWN_PRODUCTS[0].handle.toLowerCase()) ?? false;
+      expect(hasProductName, 'Product name not found in cart page').toBe(true);
+    });
+    await pageCheck('cart shows a price / subtotal', async step => {
+      const totalSel = [
+        '.cart__subtotal',
+        '.totals__subtotal-value',
+        '[class*="subtotal"]',
+        '[class*="total-price"]',
+        '.cart-subtotal',
+        'td.price',
+        'p.price',
+      ].join(', ');
 
-    const cartText = await page.textContent('body');
-    // Z1 product handle should appear somewhere on the cart page
-    const hasProductName =
-      cartText?.toLowerCase().includes(KNOWN_PRODUCTS[0].handle.toLowerCase()) ?? false;
-    expect(hasProductName, 'Product name not found in cart page').toBe(true);
-  });
+      const total = page.locator(totalSel).first();
+      const count = await total.count();
+      if (count === 0) {
+        skipPageCheck(
+          step,
+          'cart shows a price / subtotal',
+          'No subtotal element found on cart page',
+        );
+        return;
+      }
 
-  test('cart shows a price / subtotal', async ({ page }) => {
-    const added = await addKnownProductToCart(page);
-    if (!added) test.skip(true, 'Configured product is sold out');
+      await expect(total).toBeVisible();
+      const text = await total.textContent();
+      expect(text).toMatch(/[\d.,]+/);
+    });
+    await pageCheck('checkout button is visible when cart has items', async () => {
+      const checkoutBtn = page
+        .locator(
+          '[name="checkout"], a[href*="/checkout"], button:has-text("Checkout"), button:has-text("Поръчай"), button:has-text("Към поръчката")',
+        )
+        .first();
+      await expect(checkoutBtn).toBeVisible();
+    });
+    await pageCheck('checkout button links to /checkout', async step => {
+      const checkoutBtn = page
+        .locator('[name="checkout"], a[href*="/checkout"], button:has-text("Checkout")')
+        .first();
+      const count = await checkoutBtn.count();
+      if (count === 0) {
+        skipPageCheck(step, 'checkout button links to /checkout', 'No checkout button found');
+        return;
+      }
 
-    const totalSel = [
-      '.cart__subtotal',
-      '.totals__subtotal-value',
-      '[class*="subtotal"]',
-      '[class*="total-price"]',
-      '.cart-subtotal',
-      'td.price',
-      'p.price',
-    ].join(', ');
-
-    const total = page.locator(totalSel).first();
-    const count = await total.count();
-    if (count === 0) test.skip(true, 'No subtotal element found on cart page');
-
-    await expect(total).toBeVisible();
-    const text = await total.textContent();
-    expect(text).toMatch(/[\d.,]+/);
+      const tag = await checkoutBtn.evaluate(el => el.tagName.toLowerCase());
+      if (tag === 'a') {
+        const href = await checkoutBtn.getAttribute('href');
+        expect(href).toContain('checkout');
+      } else {
+        // It's a submit button inside a form — check the form action
+        const formAction = await checkoutBtn.evaluate(
+          el => (el.closest('form') as HTMLFormElement)?.action ?? '',
+        );
+        expect(formAction).toContain('checkout');
+      }
+    });
   });
 
   // ── Quantity changes ──────────────────────────────────────────────────────
@@ -166,41 +202,6 @@ test.describe('05 · Cart', { tag: ['@full'] }, () => {
   });
 
   // ── Checkout button ───────────────────────────────────────────────────────
-
-  test('checkout button is visible when cart has items', async ({ page }) => {
-    const added = await addKnownProductToCart(page);
-    if (!added) test.skip(true, 'Configured product is sold out');
-
-    const checkoutBtn = page
-      .locator(
-        '[name="checkout"], a[href*="/checkout"], button:has-text("Checkout"), button:has-text("Поръчай"), button:has-text("Към поръчката")',
-      )
-      .first();
-    await expect(checkoutBtn).toBeVisible();
-  });
-
-  test('checkout button links to /checkout', async ({ page }) => {
-    const added = await addKnownProductToCart(page);
-    if (!added) test.skip(true, 'Configured product is sold out');
-
-    const checkoutBtn = page
-      .locator('[name="checkout"], a[href*="/checkout"], button:has-text("Checkout")')
-      .first();
-    const count = await checkoutBtn.count();
-    if (count === 0) test.skip(true, 'No checkout button found');
-
-    const tag = await checkoutBtn.evaluate(el => el.tagName.toLowerCase());
-    if (tag === 'a') {
-      const href = await checkoutBtn.getAttribute('href');
-      expect(href).toContain('checkout');
-    } else {
-      // It's a submit button inside a form — check the form action
-      const formAction = await checkoutBtn.evaluate(
-        el => (el.closest('form') as HTMLFormElement)?.action ?? '',
-      );
-      expect(formAction).toContain('checkout');
-    }
-  });
 
   // ── Cart on mobile ────────────────────────────────────────────────────────
 

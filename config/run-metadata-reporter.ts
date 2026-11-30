@@ -43,6 +43,9 @@ type EfficiencyStage = {
   browserRequests: number;
   documentRequests: number;
   apiRequests: number;
+  testPacingMs: number;
+  requestPacingMs: number;
+  pacingMeasuredAttempts: number;
 };
 
 type Scenario = {
@@ -64,7 +67,13 @@ type Scenario = {
     status: string;
     errors: string[];
     durationMs: number;
-    traffic?: { browserRequests: number; documentRequests: number; apiRequests: number };
+    traffic?: {
+      browserRequests: number;
+      documentRequests: number;
+      apiRequests: number;
+      testPacingMs?: number;
+      requestPacingMs?: number;
+    };
   }>;
 };
 
@@ -216,6 +225,9 @@ export default class RunMetadataReporter implements Reporter {
       browserRequests: 0,
       documentRequests: 0,
       apiRequests: 0,
+      testPacingMs: 0,
+      requestPacingMs: 0,
+      pacingMeasuredAttempts: 0,
     };
     stage.durationMs += attempt.durationMs;
     stage.attempts++;
@@ -224,6 +236,14 @@ export default class RunMetadataReporter implements Reporter {
       stage.browserRequests += attempt.traffic.browserRequests;
       stage.documentRequests += attempt.traffic.documentRequests;
       stage.apiRequests += attempt.traffic.apiRequests;
+      if (
+        typeof attempt.traffic.testPacingMs === 'number' &&
+        typeof attempt.traffic.requestPacingMs === 'number'
+      ) {
+        stage.pacingMeasuredAttempts++;
+        stage.testPacingMs += attempt.traffic.testPacingMs;
+        stage.requestPacingMs += attempt.traffic.requestPacingMs;
+      }
     }
     this.efficiencyStages.set(key, stage);
     return {

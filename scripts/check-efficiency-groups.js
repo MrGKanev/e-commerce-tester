@@ -150,7 +150,8 @@ async function main() {
           const reasons = item.results
             .flatMap(result => result.annotations || [])
             .filter(a => a.type === 'component-skip');
-          assert.equal(reasons.length, 4, 'Missing recommendation checks retain skip reasons');
+          assert.equal(reasons.length, 5, 'Missing recommendation checks retain skip reasons');
+          assert.ok(reasons.some(reason => reason.description.includes('frequently bought together')));
         }
       }
       console.log(`${mode}: ${cases.length} groups, ${documents} document visits`);

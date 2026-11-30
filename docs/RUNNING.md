@@ -29,6 +29,12 @@ docker compose run --build --rm -T -v "$PWD/sites.json:/app/sites.json:ro" e2e x
 
 `--site=<slug>` selects one configured store. `--sites-file=<path>` selects a different store file; both options are consumed by the runner.
 
+To run one named `pageCheck` inside a grouped scenario, supply its exact step name and a `--grep` selecting the containing group. The setup/navigation needed by that group still runs. A missing or unevaluable step fails the focused run; this prevents an empty selection from looking successful. `--check-step` is for grouped `pageCheck` steps, not arbitrary Playwright actions:
+
+```bash
+docker compose run --build --rm -T -v "$PWD/sites.json:/app/sites.json:ro" e2e pnpm test:full --site=my-store --grep='footer — shared passive navigation checks' --check-step='footer has at least 3 links'
+```
+
 Desktop projects cover the full suite. Mobile Chrome (Pixel 7) and Mobile Safari (iPhone 13) select mobile, visual, accessibility, keyboard, content, inventory visual, shared-page and commerce consistency specs. Desktop specs that resize the viewport are distinct from these touch/device projects.
 
 Lighthouse runs only in the first selected Chromium project. Firefox and WebKit skip it. For unattended execution with configurable per-store intervals, use the [long-running Docker scheduler](SCHEDULER.md).
@@ -40,6 +46,8 @@ Setup launches Chromium, accepts cookie consent and saves cookies/localStorage t
 Live tests use one worker, no automatic retries, 5–8 seconds before tests and 2–4 seconds before paced document navigations and browser/API requests. Static images, scripts and CSS load normally. Service workers are blocked so navigations pass through the pacing layer. Large runs can take substantial time.
 
 HTTP 429 writes `.rate-limit.<site>.json`, stops further store requests and skips remaining scenarios for that store. Teardown also avoids store traffic. `Retry-After` is recorded; start a new run manually after the cooldown. Pacing reduces request pressure but does not guarantee acceptance by the store.
+
+The Activity panel records per-spec request counts and elapsed test/request pacing timer time when available. Timer time includes scheduler delay and excludes waiting behind the worker-local request queue; it is part of test duration, not field performance or additional elapsed time. Older runs may not contain these measurements.
 
 Use zero pacing only for loopback fixtures. Pacing can affect synthetic load and ready-state timings.
 

@@ -188,6 +188,24 @@ test.describe('27 · Cross-sell & upsell', { tag: ['@full'] }, () => {
 
       expect(broken, `Broken images in recommendations: ${broken.join(', ')}`).toHaveLength(0);
     });
+    await pageCheck(
+      'frequently bought together section renders correctly (if present)',
+      async step => {
+        const section = page.locator(FREQUENTLY_BOUGHT_SEL).first();
+        if (!(await optionalVisible(section, 5000))) {
+          skipPageCheck(
+            step,
+            'frequently bought together section renders correctly (if present)',
+            '"Frequently bought together" not present — feature not enabled',
+          );
+          return;
+        }
+
+        await expect(section).toBeVisible();
+        const links = section.locator('a[href*="/products/"]');
+        expect(await links.count()).toBeGreaterThanOrEqual(1);
+      },
+    );
   });
 
   // ── Shopify Recommendations API ────────────────────────────────────────────
@@ -211,22 +229,6 @@ test.describe('27 · Cross-sell & upsell', { tag: ['@full'] }, () => {
 
     const body = (await resp.json()) as { products?: unknown[] };
     expect(Array.isArray(body.products)).toBe(true);
-  });
-
-  // ── Frequently bought together ─────────────────────────────────────────────
-
-  test('frequently bought together section renders correctly (if present)', async ({ page }) => {
-    await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-
-    const section = page.locator(FREQUENTLY_BOUGHT_SEL).first();
-    if (!(await optionalVisible(section, 5000))) {
-      test.skip(true, '"Frequently bought together" not present — feature not enabled');
-      return;
-    }
-
-    await expect(section).toBeVisible();
-    const links = section.locator('a[href*="/products/"]');
-    expect(await links.count()).toBeGreaterThanOrEqual(1);
   });
 
   // ── Cart upsell ────────────────────────────────────────────────────────────

@@ -475,6 +475,9 @@ const { digest, approved } = require('./visual-baselines');
               documentRequests: 1,
               browserRequests: 4,
               apiRequests: 1,
+              pacingMeasuredAttempts: 2,
+              testPacingMs: 600,
+              requestPacingMs: 900,
             },
           ],
         },
@@ -487,6 +490,7 @@ const { digest, approved } = require('./visual-baselines');
     await expect(page.locator('#run-progress')).toContainText('2 / 9');
     await expect(page.locator('#run-efficiency')).toContainText('2.5 s');
     await expect(page.locator('#run-efficiency')).toContainText('Main-document requests: 1');
+    await expect(page.locator('#run-efficiency')).toContainText('Pacing delays: test 0.6 s · requests 0.9 s');
     await expect(page.locator('#run-events')).toContainText('Time and request counts updated');
     await expect(page.locator('#activity-test')).toContainText('Checking product price');
     await expect(page.locator('#activity-url')).toContainText('/products/one');

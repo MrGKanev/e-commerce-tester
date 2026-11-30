@@ -17,9 +17,14 @@ function milliseconds(name: string, fallback: number): number {
 }
 
 export async function pauseBetweenTests(): Promise<void> {
-  await delay(
-    milliseconds('TEST_DELAY_MS', 5000) + Math.random() * milliseconds('TEST_JITTER_MS', 3000),
-  );
+  const started = performance.now();
+  try {
+    await delay(
+      milliseconds('TEST_DELAY_MS', 5000) + Math.random() * milliseconds('TEST_JITTER_MS', 3000),
+    );
+  } finally {
+    runTraffic.testPacingMs += performance.now() - started;
+  }
 }
 
 // One queue per worker: concurrent navigations/API calls are spaced as well.
@@ -27,10 +32,15 @@ let queue = Promise.resolve();
 export function paceRequest(): Promise<void> {
   queue = queue.then(async () => {
     assertNotLimited();
-    await delay(
-      milliseconds('REQUEST_DELAY_MS', 2000) +
-        Math.random() * milliseconds('REQUEST_JITTER_MS', 2000),
-    );
+    const started = performance.now();
+    try {
+      await delay(
+        milliseconds('REQUEST_DELAY_MS', 2000) +
+          Math.random() * milliseconds('REQUEST_JITTER_MS', 2000),
+      );
+    } finally {
+      runTraffic.requestPacingMs += performance.now() - started;
+    }
     assertNotLimited();
   });
   return queue;
@@ -54,7 +64,13 @@ export function recordRateLimit(status: number, url: string, retryAfter: string 
 }
 
 // Worker-local attempt counts; no URLs, extra requests or response bodies are retained.
-export const runTraffic = { browserRequests: 0, documentRequests: 0, apiRequests: 0 };
+export const runTraffic = {
+  browserRequests: 0,
+  documentRequests: 0,
+  apiRequests: 0,
+  testPacingMs: 0,
+  requestPacingMs: 0,
+};
 
 const wrapped = new WeakSet<APIRequestContext>();
 const observedContexts = new WeakSet<BrowserContext>();

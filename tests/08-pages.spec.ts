@@ -77,27 +77,4 @@ test.describe('08 · Static pages', { tag: '@full' }, () => {
           await expect(submitBtn).toBeVisible();
         });
     });
-
-  test('policy links in footer are reachable', async ({ page, request }) => {
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-
-    const policyLinks = await page.$$eval('footer a[href*="/policies/"]', anchors => [
-      ...new Set(anchors.map(a => (a as HTMLAnchorElement).getAttribute('href') ?? '')),
-    ]);
-
-    if (policyLinks.length === 0) {
-      test.skip(true, 'No policy links found in footer');
-      return;
-    }
-
-    const failures: string[] = [];
-    for (const path of policyLinks) {
-      const url = path.startsWith('http') ? path : `${BASE}${path}`;
-      const resp = await request.get(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-      if (!resp || resp.status() >= 400) {
-        failures.push(`${path} → ${resp?.status() ?? 'error'}`);
-      }
-    }
-    expect(failures, `Broken policy links:\n${failures.join('\n')}`).toHaveLength(0);
-  });
 });

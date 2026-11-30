@@ -1140,6 +1140,8 @@ The [mobile, newsletter, cookie and sorting grouping](TESTS.md#grouped-mobile-ne
 
 The [later product, currency, sort and WooCommerce grouping](TESTS.md#product-trust-currency-sort-and-woo-inventory-grouping--2026-11-29) reuses compatible visits and one public Store API response when both expectations apply. `robots.txt` remains two independent browser/API observations because server responses can vary by client. No new Modern Web verdict or guide promotion follows from the traffic reduction.
 
+The [focused checks and link reuse](TESTS.md#focused-grouped-checks-pacing-and-link-reuse--2026-11-30) preserve separate observations and reuse only explicitly public, fresh, same-cookie responses within a single group. A local sort-cookie fixture demonstrates that shared browser context can carry state; application reset and real-device/AT conclusions remain open. No storefront rule or guide status is changed by the execution optimization.
+
 ## Carousel retained ownership — 2026-11-27
 
 The existing `carousel-semantics` rule (`carousel`, advisory warning) is unchanged. The guarded probe now retains immediate root/slide/control parents and their private identity attributes, compares the rendered slide before each Enter, remembers observed focus loss even when focus immediately returns, and withholds inverse activation/remaining carousel roots after known ownership loss or incomplete restoration. Final focus/scroll cleanup is conditional on retained ownership and the original focus target's identity/ancestor chain. Private names are used only for in-page comparison, not exported as evidence. `coverage.stoppedAfterLoss` and `applicationResetVerified: false` expose the boundary.

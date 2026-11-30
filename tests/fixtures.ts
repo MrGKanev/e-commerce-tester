@@ -6,6 +6,7 @@ import path from 'node:path';
 import { readSiteSettings, type Capability } from '../config/site-settings';
 const settings = readSiteSettings();
 import { compatibleSpec } from '../scripts/platform-config';
+import { beginComponentSelection, assertComponentSelected } from './component-selection';
 let visitedUrls = new Set<string>();
 import { test as base, chromium as originalChromium, type Browser } from '@playwright/test';
 import {
@@ -72,7 +73,16 @@ export const test = base.extend<{ politeRun: void }>({
   politeRun: [
     async ({}, use, testInfo) => {
       visitedUrls = new Set();
-      Object.assign(runTraffic, { browserRequests: 0, documentRequests: 0, apiRequests: 0 });
+      beginComponentSelection();
+      if (process.env.CHECK_STEP)
+        testInfo.annotations.push({ type: 'focused-check', description: process.env.CHECK_STEP });
+      Object.assign(runTraffic, {
+        browserRequests: 0,
+        documentRequests: 0,
+        apiRequests: 0,
+        testPacingMs: 0,
+        requestPacingMs: 0,
+      });
       vitalSessions = [];
       const file = path.basename(testInfo.file);
       automateConsent = ![
@@ -131,6 +141,7 @@ export const test = base.extend<{ politeRun: void }>({
         for (const url of visitedUrls) testInfo.annotations.push({ type: 'url', description: url });
         if (actualBrowserVersion)
           testInfo.annotations.push({ type: 'browser-version', description: actualBrowserVersion });
+        if (testInfo.status === testInfo.expectedStatus) assertComponentSelected();
       }
       assertNotLimited();
     },

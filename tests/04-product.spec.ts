@@ -365,45 +365,50 @@ for (const product of KNOWN_PRODUCTS) {
       test.use({ viewport: { width: 390, height: 844 } });
       // ── Mobile product page ───────────────────────────────────────────────────
 
-      test('add-to-cart is accessible on mobile viewport', async ({ page }) => {
-        const btn = page.locator(ADD_TO_CART_SEL).first();
-        await expect(btn).toBeVisible();
+      test('product — shared mobile viewport checks', async ({ page }) => {
+        test.setTimeout(test.info().timeout * 3);
+        await pageCheck('add-to-cart is accessible on mobile viewport', async () => {
+          const btn = page.locator(ADD_TO_CART_SEL).first();
+          await expect(btn).toBeVisible();
 
-        // Button should be at least 44px tall on mobile
-        const box = await btn.boundingBox();
-        expect(
-          box?.height ?? 0,
-          `Add-to-cart button is too small on mobile: ${box?.height}px`,
-        ).toBeGreaterThanOrEqual(40);
-      });
+          // Button should be at least 44px tall on mobile
+          const box = await btn.boundingBox();
+          expect(
+            box?.height ?? 0,
+            `Add-to-cart button is too small on mobile: ${box?.height}px`,
+          ).toBeGreaterThanOrEqual(40);
+        });
 
-      test('product image fills appropriate width on mobile', async ({ page }) => {
-        const imgSel = '.product__media img, img[src*="products"]';
-        const img = page.locator(imgSel).first();
-        const count = await img.count();
-        if (count === 0) return;
+        await pageCheck('product image fills appropriate width on mobile', async () => {
+          const imgSel = '.product__media img, img[src*="products"]';
+          const img = page.locator(imgSel).first();
+          const count = await img.count();
+          if (count === 0) return;
 
-        const box = await img.boundingBox();
-        const vw = await page.evaluate(() => window.innerWidth);
+          const box = await img.boundingBox();
+          const vw = await page.evaluate(() => window.innerWidth);
 
-        // Image should use at least 50% of viewport width on mobile
-        expect(
-          box?.width ?? 0,
-          `Product image only ${box?.width}px wide on ${vw}px viewport`,
-        ).toBeGreaterThan(vw * 0.5);
+          // Image should use at least 50% of viewport width on mobile
+          expect(
+            box?.width ?? 0,
+            `Product image only ${box?.width}px wide on ${vw}px viewport`,
+          ).toBeGreaterThan(vw * 0.5);
 
-        // Image should NOT exceed viewport width
-        expect(
-          box?.width ?? 0,
-          `Product image wider than viewport: ${box?.width}px > ${vw}px`,
-        ).toBeLessThanOrEqual(vw + 10);
-      });
+          // Image should NOT exceed viewport width
+          expect(
+            box?.width ?? 0,
+            `Product image wider than viewport: ${box?.width}px > ${vw}px`,
+          ).toBeLessThanOrEqual(vw + 10);
+        });
 
-      test('no horizontal overflow on mobile product page', async ({ page }) => {
-        const overflow = await page.evaluate(
-          () => document.documentElement.scrollWidth > window.innerWidth + 5,
-        );
-        expect(overflow, `${product.handle} has horizontal overflow on mobile (390px)`).toBe(false);
+        await pageCheck('no horizontal overflow on mobile product page', async () => {
+          const overflow = await page.evaluate(
+            () => document.documentElement.scrollWidth > window.innerWidth + 5,
+          );
+          expect(overflow, `${product.handle} has horizontal overflow on mobile (390px)`).toBe(
+            false,
+          );
+        });
       });
     });
   });

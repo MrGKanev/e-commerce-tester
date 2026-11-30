@@ -61,3 +61,5 @@
 @source '../scripts/check-visit-groups.js';
 
 @source '../scripts/check-optimization-batch2.js';
+
+@source '../scripts/check-workflow-optimization.js';

@@ -286,14 +286,6 @@ test.describe('07 · Mobile — element overlap & z-index audit', { tag: ['@full
 test.describe('07 · Mobile — font sizes', { tag: ['@full'] }, () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('body text font-size is at least 14px', async ({ page }) => {
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    const fontSize = await page.evaluate(() =>
-      parseFloat(window.getComputedStyle(document.body).fontSize),
-    );
-    expect(fontSize, `Body font-size is ${fontSize}px — too small`).toBeGreaterThanOrEqual(14);
-  });
-
   test('product — shared mobile presentation checks', async ({ page }) => {
     test.setTimeout(test.info().timeout * 3);
     await page.goto(KNOWN_PRODUCTS[0].url, { waitUntil: 'domcontentloaded' });
@@ -359,8 +351,14 @@ test.describe('07 · Mobile — touch targets', { tag: ['@full'] }, () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   test('homepage — shared mobile touch targets', async ({ page }) => {
-    test.setTimeout(test.info().timeout * 2);
+    test.setTimeout(test.info().timeout * 4);
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await pageCheck('body text font-size is at least 14px', async () => {
+      const fontSize = await page.evaluate(() =>
+        parseFloat(window.getComputedStyle(document.body).fontSize),
+      );
+      expect(fontSize, `Body font-size is ${fontSize}px — too small`).toBeGreaterThanOrEqual(14);
+    });
     await pageCheck('cart icon touch target is ≥44x44px', async () => {
       const cartLink = page
         .locator('a[href="/cart"], header a[href*="cart"], [aria-label*="Cart"]')
@@ -377,6 +375,25 @@ test.describe('07 · Mobile — touch targets', { tag: ['@full'] }, () => {
 
       const box = await toggle.boundingBox();
       expect(box?.height ?? 0, `Hamburger height: ${box?.height}px`).toBeGreaterThanOrEqual(32);
+    });
+    await pageCheck('homepage images do not exceed viewport width', async () => {
+      await waitForContent(page);
+
+      const vw = await page.evaluate(() => window.innerWidth);
+      const imgs = page.locator('img:visible');
+      const count = await imgs.count();
+
+      const tooWide: string[] = [];
+      for (let i = 0; i < Math.min(count, 10); i++) {
+        const img = imgs.nth(i);
+        if (!(await img.isVisible())) continue;
+        const box = await img.boundingBox();
+        if (box && box.width > vw + 10) {
+          const alt = (await img.getAttribute('alt')) ?? `img#${i}`;
+          tooWide.push(`"${alt}": ${Math.round(box.width)}px`);
+        }
+      }
+      expect(tooWide, `Images overflow viewport:\n${tooWide.join('\n')}`).toHaveLength(0);
     });
   });
 
@@ -396,27 +413,6 @@ test.describe('07 · Mobile — touch targets', { tag: ['@full'] }, () => {
 
 test.describe('07 · Mobile — images', { tag: ['@full'] }, () => {
   test.use({ viewport: { width: 390, height: 844 } });
-
-  test('homepage images do not exceed viewport width', async ({ page }) => {
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await waitForContent(page);
-
-    const vw = await page.evaluate(() => window.innerWidth);
-    const imgs = page.locator('img:visible');
-    const count = await imgs.count();
-
-    const tooWide: string[] = [];
-    for (let i = 0; i < Math.min(count, 10); i++) {
-      const img = imgs.nth(i);
-      if (!(await img.isVisible())) continue;
-      const box = await img.boundingBox();
-      if (box && box.width > vw + 10) {
-        const alt = (await img.getAttribute('alt')) ?? `img#${i}`;
-        tooWide.push(`"${alt}": ${Math.round(box.width)}px`);
-      }
-    }
-    expect(tooWide, `Images overflow viewport:\n${tooWide.join('\n')}`).toHaveLength(0);
-  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

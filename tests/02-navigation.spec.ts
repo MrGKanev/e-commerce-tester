@@ -52,22 +52,6 @@ test.describe('02 · Desktop navigation', { tag: ['@full'] }, () => {
     });
   });
 
-  test('all header nav links respond without 404/500', async ({ page, request }) => {
-    await goto(page);
-    const links = await internalLinks(page, 'header, .site-header, [role="banner"]');
-    expect(links.length, 'No internal links found in header').toBeGreaterThan(0);
-
-    const failures: string[] = [];
-    for (const path of links) {
-      const resp = await request.get(`${BASE}${path}`, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
-      });
-      const status = resp?.status() ?? 0;
-      if (status >= 400) failures.push(`${path} → ${status}`);
-    }
-    expect(failures, `Broken header links:\n${failures.join('\n')}`).toHaveLength(0);
-  });
-
   test('clicking a nav link navigates to the correct page', async ({ page }) => {
     await goto(page);
     const links = page.locator('header nav a[href^="/"], .site-header nav a[href^="/"]');
@@ -145,8 +129,48 @@ test.describe('02 · Desktop navigation', { tag: ['@full'] }, () => {
 
 test.describe('02 · Footer navigation', { tag: ['@full'] }, () => {
   test('footer — shared passive navigation checks', async ({ page, request }) => {
-    test.setTimeout(120000);
+    test.setTimeout(test.info().timeout * 4);
     await goto(page);
+    const reusable = new Map<string, { status: number; cookies: string; expires: number }>();
+    const statusFor = async (path: string) => {
+      const cookies = JSON.stringify((await request.storageState()).cookies);
+      const cached = reusable.get(path);
+      if (cached && cached.cookies === cookies && cached.expires > Date.now()) return cached.status;
+      const url = path.startsWith('http') ? path : `${BASE}${path}`;
+      const started = Date.now();
+      const resp = await request.get(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const headers = resp.headers();
+      const status = resp.status();
+      const cacheControl = headers['cache-control'] || '';
+      const maxAge = Number(cacheControl.match(/(?:^|,)\s*max-age\s*=\s*(\d+)/i)?.[1] || 0);
+      const age = Number(headers.age || 0);
+      const afterCookies = JSON.stringify((await request.storageState()).cookies);
+      if (
+        status >= 200 &&
+        status < 300 &&
+        resp.url() === url &&
+        !headers['set-cookie'] &&
+        /(?:^|,)\s*public\s*(?:,|$)/i.test(cacheControl) &&
+        !/\b(?:private|no-store|no-cache)\b/i.test(cacheControl) &&
+        !headers.vary &&
+        cookies === afterCookies &&
+        Number.isFinite(age) &&
+        Number.isFinite(maxAge) &&
+        maxAge > age
+      )
+        reusable.set(path, { status, cookies, expires: started + (maxAge - age) * 1000 });
+      return status;
+    };
+    await pageCheck('all header nav links respond without 404/500', async () => {
+      const links = await internalLinks(page, 'header, .site-header, [role="banner"]');
+      expect(links.length, 'No internal links found in header').toBeGreaterThan(0);
+      const failures: string[] = [];
+      for (const path of links) {
+        const status = await statusFor(path);
+        if (status >= 400) failures.push(`${path} → ${status}`);
+      }
+      expect(failures, `Broken header links:\n${failures.join('\n')}`).toHaveLength(0);
+    });
     await pageCheck('footer has at least 3 links', async () => {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       const links = page.locator('footer a[href], .site-footer a[href]');
@@ -157,13 +181,29 @@ test.describe('02 · Footer navigation', { tag: ['@full'] }, () => {
 
       const failures: string[] = [];
       for (const path of links) {
-        const resp = await request.get(`${BASE}${path}`, {
-          headers: { 'User-Agent': 'Mozilla/5.0' },
-        });
-        const status = resp?.status() ?? 0;
+        const status = await statusFor(path);
         if (status >= 400) failures.push(`${path} → ${status}`);
       }
       expect(failures, `Broken footer links:\n${failures.join('\n')}`).toHaveLength(0);
+    });
+    await pageCheck('policy links in footer are reachable', async step => {
+      const policyLinks = await page.$$eval('footer a[href*="/policies/"]', anchors => [
+        ...new Set(anchors.map(a => (a as HTMLAnchorElement).getAttribute('href') ?? '')),
+      ]);
+      if (policyLinks.length === 0) {
+        skipPageCheck(
+          step,
+          'policy links in footer are reachable',
+          'No policy links found in footer',
+        );
+        return;
+      }
+      const failures: string[] = [];
+      for (const path of policyLinks) {
+        const status = await statusFor(path);
+        if (status >= 400) failures.push(`${path} → ${status}`);
+      }
+      expect(failures, `Broken policy links:\n${failures.join('\n')}`).toHaveLength(0);
     });
     await pageCheck('footer social media links open in new tab or are external', async step => {
       const socialLinks = page.locator(

@@ -78,6 +78,9 @@ try {
   assert.equal(efficiency.documentRequests, 1);
   assert.equal(efficiency.browserRequests, 1);
   assert.equal(efficiency.apiRequests, 0);
+  assert.equal(efficiency.pacingMeasuredAttempts, 5);
+  assert.ok(efficiency.testPacingMs >= 0);
+  assert.ok(efficiency.requestPacingMs >= 0);
   const attempts = metadata.scenarios.flatMap(scenario => scenario.attempts);
   assert.equal(efficiency.durationMs, attempts.reduce((sum, attempt) => sum + attempt.durationMs, 0));
   for (const field of ['browserRequests', 'documentRequests', 'apiRequests'])

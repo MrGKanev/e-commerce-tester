@@ -1,6 +1,9 @@
 node_modules
 reports
 .git
+.agents
+**/.DS_Store
+web/tailwind.css
 storageState.json
 *.local
 .env

@@ -43,6 +43,8 @@ test('paces direct browser navigations and API get/post calls', async ({ browser
     await context.request.post(origin);
     expect(runTraffic.documentRequests).toBe(3);
     expect(runTraffic.apiRequests).toBe(2);
+    expect(runTraffic.requestPacingMs).toBeGreaterThanOrEqual(250);
+    expect(runTraffic.testPacingMs).toBeGreaterThanOrEqual(0);
     expect(requests.length).toBeGreaterThanOrEqual(4);
     for (let i = 1; i < requests.length; i++) {
       expect(requests[i] - requests[i - 1]).toBeGreaterThanOrEqual(50);

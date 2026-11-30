@@ -24,7 +24,7 @@ function fixture(t) {
   fs.mkdirSync(bin);
   // Stub the browser runner: regression checks must never contact a real store.
   fs.writeFileSync(path.join(bin, 'pnpm'), `#!/usr/bin/env node
-require('fs').appendFileSync('invocations.jsonl', JSON.stringify({args: process.argv.slice(2), url: process.env.STORE_URL, handle: process.env.PRODUCT_HANDLE, slug: process.env.SITE_SLUG, run: process.env.TEST_RUN_DATE, platform: process.env.STORE_PLATFORM, sharedInventory: process.env.SHARED_INVENTORY_RUN, settings: JSON.parse(process.env.SITE_SETTINGS_JSON)}) + '\\n');
+require('fs').appendFileSync('invocations.jsonl', JSON.stringify({args: process.argv.slice(2), url: process.env.STORE_URL, handle: process.env.PRODUCT_HANDLE, slug: process.env.SITE_SLUG, run: process.env.TEST_RUN_DATE, platform: process.env.STORE_PLATFORM, sharedInventory: process.env.SHARED_INVENTORY_RUN, checkStep: process.env.CHECK_STEP, settings: JSON.parse(process.env.SITE_SETTINGS_JSON)}) + '\\n');
 process.exit(Number(process.env.STUB_EXIT || 0));
 `, { mode: 0o755 });
   return { root, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
@@ -60,6 +60,21 @@ test('loads .env, preserves environment overrides, forwards arguments and create
   assert.match(call.run, /^\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d{3}$/);
   assert.ok(call.args.includes('--project=Desktop Chrome'));
 });
+test('focused grouped step requires a group and reaches the runner', t => {
+  const f = fixture(t);
+  sites(f, [{ url: 'https://example.test', slug: 'store' }]);
+  assert.equal(run(f, 'run-sites.js', ['--check-step', 'selected step']).status, 1);
+  assert.equal(fs.existsSync(path.join(f.root, 'invocations.jsonl')), false);
+  const result = run(f, 'run-sites.js', ['--grep', 'selected group', '--check-step', 'selected step']);
+  assert.equal(result.status, 0, result.stderr);
+  const call = JSON.parse(fs.readFileSync(path.join(f.root, 'invocations.jsonl'), 'utf8'));
+  assert.equal(call.checkStep, 'selected step');
+  assert.equal(call.sharedInventory, '0');
+  assert.ok(!call.args.includes('--check-step'));
+  const metadata = JSON.parse(fs.readFileSync(path.join(f.root, 'reports/store', call.run, 'run-metadata.json')));
+  assert.equal(metadata.selection.checkStep, 'selected step');
+});
+
 test('one runner keeps Shopify and WooCommerce configuration in separate child environments', t => {
  const f=fixture(t);sites(f,[{url:'https://shop.example.test',slug:'shop',productHandle:'shop-only',productHandle2:'second'},
   {url:'https://woo.example.test/wp',slug:'woo',platform:'woocommerce',commerce:{productUrls:['/wp/goods/item/']}}]);

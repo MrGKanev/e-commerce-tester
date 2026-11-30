@@ -48,12 +48,34 @@ test.describe('19 · Filters & sorting', { tag: ['@full'] }, () => {
       return;
     }
     for (const { label, param } of SORT_OPTIONS) {
+      const selection = process.env.CHECK_STEP;
+      const checks = [`sort_by=${param} — collection page still shows products`];
+      if (param === 'price-ascending')
+        checks.push(
+          'sort param is preserved in the URL after navigation',
+          'active filter shows a clear/reset link',
+        );
+      if (param === 'title-ascending')
+        checks.push('collection shows pagination or load-more when there are many products');
+      if (selection && !checks.includes(selection)) continue;
       let visited = false;
-      await pageCheck(`sort_by=${param} — collection page still shows products`, async () => {
-        const sortUrl = `${collectionUrl}?sort_by=${param}`;
-        const resp = await page.goto(sortUrl, { waitUntil: 'domcontentloaded' });
+      let navigationError: unknown;
+      let response: Awaited<ReturnType<Page['goto']>>;
+      try {
+        response = await page.goto(`${collectionUrl}?sort_by=${param}`, {
+          waitUntil: 'domcontentloaded',
+        });
         visited = true;
-        expect(resp?.status(), `${label}: collection returned ${resp?.status()}`).toBeLessThan(400);
+      } catch (error) {
+        navigationError = error;
+        response = null;
+      }
+      await pageCheck(`sort_by=${param} — collection page still shows products`, async () => {
+        if (navigationError) throw navigationError;
+        expect(
+          response?.status(),
+          `${label}: collection returned ${response?.status()}`,
+        ).toBeLessThan(400);
         const cards = page.locator(PRODUCT_GRID_SEL);
         await expect(cards.first()).toBeVisible({ timeout: 10_000 });
         expect(await cards.count(), `${label}: no products visible after sort`).toBeGreaterThan(0);

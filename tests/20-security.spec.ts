@@ -221,106 +221,72 @@ test.describe('20b · Exposed API keys in JavaScript bundles', { tag: ['@full'] 
     { name: 'Generic private_key in JS', regex: /"private_key"\s*:\s*"-----BEGIN/ },
   ];
 
-  test('homepage JavaScript bundles contain no private API keys', async ({ page }) => {
-    const scriptUrls: string[] = [];
+  async function scanBundles(
+    page: import('@playwright/test').Page,
+    responses: import('@playwright/test').Response[],
+  ) {
     const findings: string[] = [];
-
-    // Collect all JS file URLs as they load
-    page.on('response', resp => {
-      const url = resp.url();
-      const ct = resp.headers()['content-type'] ?? '';
-      if (ct.includes('javascript') || url.endsWith('.js')) {
-        scriptUrls.push(url);
-      }
-    });
-
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await waitForContent(page);
-
-    // Scan each script body (skip CDN scripts that are not from the store)
-    for (const url of scriptUrls) {
+    for (const response of responses) {
+      const url = response.url();
       if (!url.includes(new URL(BASE).hostname) && !url.includes('myshopify.com')) continue;
-
-      let body = '';
+      let body: string;
       try {
-        const resp = await page.context().request.get(url, { timeout: 10_000 });
-        body = await resp.text();
+        if (response.status() >= 300 && response.status() < 400)
+          throw new Error('Redirect or cached response has no script body');
+        body = await response.text();
       } catch {
-        continue;
-      }
-
-      for (const { name, regex } of DANGEROUS_PATTERNS) {
-        if (regex.test(body)) {
-          findings.push(`[${name}] found in: ${url}`);
+        try {
+          body = await (await page.context().request.get(url, { timeout: 10_000 })).text();
+        } catch {
+          continue;
         }
       }
+      for (const { name, regex } of DANGEROUS_PATTERNS)
+        if (regex.test(body)) findings.push(`[${name}] found in: ${url}`);
     }
-
     expect(
       findings,
       `Private API keys detected in JavaScript bundles:\n${findings.join('\n')}`,
     ).toHaveLength(0);
+  }
+
+  function observeScripts(page: import('@playwright/test').Page) {
+    const responses: import('@playwright/test').Response[] = [];
+    page.on('response', response => {
+      const url = response.url();
+      if ((response.headers()['content-type'] ?? '').includes('javascript') || url.endsWith('.js'))
+        responses.push(response);
+    });
+    return responses;
+  }
+
+  test('homepage — shared JavaScript key checks', async ({ page }) => {
+    const responses = observeScripts(page);
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await waitForContent(page);
+    await pageCheck('homepage JavaScript bundles contain no private API keys', async () => {
+      await scanBundles(page, responses);
+    });
+    await pageCheck('inline <script> tags on homepage contain no private API keys', async () => {
+      const inlineScripts = await page.$$eval('script:not([src])', scripts =>
+        (scripts as HTMLScriptElement[]).map(script => script.textContent ?? ''),
+      );
+      const findings: string[] = [];
+      for (const [i, content] of inlineScripts.entries())
+        for (const { name, regex } of DANGEROUS_PATTERNS)
+          if (regex.test(content)) findings.push(`[${name}] in inline script #${i + 1}`);
+      expect(
+        findings,
+        `Private API keys detected in inline scripts:\n${findings.join('\n')}`,
+      ).toHaveLength(0);
+    });
   });
 
   test('product page JavaScript bundles contain no private API keys', async ({ page }) => {
     const { KNOWN_PRODUCT } = await import('./helpers');
-    const scriptUrls: string[] = [];
-    const findings: string[] = [];
-
-    page.on('response', resp => {
-      const url = resp.url();
-      const ct = resp.headers()['content-type'] ?? '';
-      if (ct.includes('javascript') || url.endsWith('.js')) {
-        scriptUrls.push(url);
-      }
-    });
-
+    const responses = observeScripts(page);
     await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
     await waitForContent(page);
-
-    for (const url of scriptUrls) {
-      if (!url.includes(new URL(BASE).hostname) && !url.includes('myshopify.com')) continue;
-
-      let body = '';
-      try {
-        const resp = await page.context().request.get(url, { timeout: 10_000 });
-        body = await resp.text();
-      } catch {
-        continue;
-      }
-
-      for (const { name, regex } of DANGEROUS_PATTERNS) {
-        if (regex.test(body)) {
-          findings.push(`[${name}] found in: ${url}`);
-        }
-      }
-    }
-
-    expect(
-      findings,
-      `Private API keys detected in JavaScript bundles:\n${findings.join('\n')}`,
-    ).toHaveLength(0);
-  });
-
-  test('inline <script> tags on homepage contain no private API keys', async ({ page }) => {
-    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-
-    const inlineScripts = await page.$$eval('script:not([src])', scripts =>
-      (scripts as HTMLScriptElement[]).map(s => s.textContent ?? ''),
-    );
-
-    const findings: string[] = [];
-    for (const [i, content] of inlineScripts.entries()) {
-      for (const { name, regex } of DANGEROUS_PATTERNS) {
-        if (regex.test(content)) {
-          findings.push(`[${name}] in inline script #${i + 1}`);
-        }
-      }
-    }
-
-    expect(
-      findings,
-      `Private API keys detected in inline scripts:\n${findings.join('\n')}`,
-    ).toHaveLength(0);
+    await scanBundles(page, responses);
   });
 });
