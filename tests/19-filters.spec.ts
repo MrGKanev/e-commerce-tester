@@ -6,7 +6,7 @@
  */
 import { test, expect, type Page } from './fixtures';
 import { BASE, goto } from './helpers';
-import { pageCheck } from './page-check';
+import { pageCheck, skipPageCheck } from './page-check';
 
 const PRODUCT_GRID_SEL = [
   '.product-card',
@@ -41,33 +41,115 @@ test.describe('19 · Filters & sorting', { tag: ['@full'] }, () => {
   ];
 
   test('collection — shared sort discovery', async ({ page }) => {
-    test.setTimeout(test.info().timeout * SORT_OPTIONS.length);
+    test.setTimeout(test.info().timeout * (SORT_OPTIONS.length + 3));
     const collectionUrl = await getFirstCollectionUrl(page);
     if (!collectionUrl) {
       test.skip(true, 'No collection link found on homepage');
       return;
     }
     for (const { label, param } of SORT_OPTIONS) {
+      let visited = false;
       await pageCheck(`sort_by=${param} — collection page still shows products`, async () => {
         const sortUrl = `${collectionUrl}?sort_by=${param}`;
         const resp = await page.goto(sortUrl, { waitUntil: 'domcontentloaded' });
+        visited = true;
         expect(resp?.status(), `${label}: collection returned ${resp?.status()}`).toBeLessThan(400);
         const cards = page.locator(PRODUCT_GRID_SEL);
         await expect(cards.first()).toBeVisible({ timeout: 10_000 });
         expect(await cards.count(), `${label}: no products visible after sort`).toBeGreaterThan(0);
       });
+      if (param === 'price-ascending')
+        await pageCheck('sort param is preserved in the URL after navigation', async step => {
+          if (!visited) {
+            skipPageCheck(
+              step,
+              'sort param is preserved in the URL after navigation',
+              'Sort navigation failed',
+            );
+            return;
+          }
+
+          const url = new URL(page.url());
+          expect(url.searchParams.get('sort_by'), 'sort_by param was stripped from URL').toBe(
+            'price-ascending',
+          );
+        });
+      if (param === 'price-ascending')
+        await pageCheck('active filter shows a clear/reset link', async step => {
+          if (!visited) {
+            skipPageCheck(step, 'active filter shows a clear/reset link', 'Sort navigation failed');
+            return;
+          }
+
+          // Navigate with a sort param — this is a mild "active filter" state
+
+          const clearSel = [
+            'a[href*="reset"]',
+            'a:has-text("Clear")',
+            'a:has-text("Reset")',
+            'button:has-text("Clear")',
+            'button:has-text("Reset")',
+            'a:has-text("Изчисти")',
+            'a:has-text("Нулиране")',
+          ].join(', ');
+
+          // This is not universal — many Shopify themes don't show a clear button just for sort
+          const clearLink = page.locator(clearSel);
+          if ((await clearLink.count()) === 0) {
+            skipPageCheck(
+              step,
+              'active filter shows a clear/reset link',
+              'Theme does not render a clear/reset link for sort state',
+            );
+            return;
+          }
+          await expect(clearLink.first()).toBeVisible();
+        });
+      if (param === 'title-ascending')
+        await pageCheck(
+          'collection shows pagination or load-more when there are many products',
+          async step => {
+            if (!visited) {
+              skipPageCheck(
+                step,
+                'collection shows pagination or load-more when there are many products',
+                'Sort navigation failed',
+              );
+              return;
+            }
+            const cards = page.locator(PRODUCT_GRID_SEL);
+            const count = await cards.count();
+            if (count < 12) {
+              skipPageCheck(
+                step,
+                'collection shows pagination or load-more when there are many products',
+                `Only ${count} products — pagination not expected`,
+              );
+              return;
+            }
+
+            const paginationSel = [
+              '.pagination',
+              'a[href*="page=2"]',
+              'button:has-text("Load more")',
+              'button:has-text("Зареди още")',
+              '[data-load-more]',
+              '[class*="pagination"]',
+            ].join(', ');
+
+            const pager = page.locator(paginationSel);
+            if ((await pager.count()) === 0) {
+              skipPageCheck(
+                step,
+                'collection shows pagination or load-more when there are many products',
+                'No pagination element found — infinite scroll may be used',
+              );
+              return;
+            }
+            await expect(pager.first()).toBeVisible();
+          },
+        );
     }
-  });
-
-  test('sort param is preserved in the URL after navigation', async ({ page }) => {
-    const collectionUrl = await getFirstCollectionUrl(page);
-    if (!collectionUrl) test.skip(true, 'No collection link found');
-
-    await page.goto(`${collectionUrl}?sort_by=price-ascending`, { waitUntil: 'domcontentloaded' });
-    const url = new URL(page.url());
-    expect(url.searchParams.get('sort_by'), 'sort_by param was stripped from URL').toBe(
-      'price-ascending',
-    );
   });
 
   test('collection sort UI dropdown exists (if rendered)', async ({ page }) => {
@@ -149,63 +231,5 @@ test.describe('19 · Filters & sorting', { tag: ['@full'] }, () => {
     expect(hasContent, 'Filter page shows neither products nor a "no results" message').toBe(true);
   });
 
-  test('active filter shows a clear/reset link', async ({ page }) => {
-    const collectionUrl = await getFirstCollectionUrl(page);
-    if (!collectionUrl) test.skip(true, 'No collection link found');
-
-    // Navigate with a sort param — this is a mild "active filter" state
-    await page.goto(`${collectionUrl}?sort_by=price-ascending`, { waitUntil: 'domcontentloaded' });
-
-    const clearSel = [
-      'a[href*="reset"]',
-      'a:has-text("Clear")',
-      'a:has-text("Reset")',
-      'button:has-text("Clear")',
-      'button:has-text("Reset")',
-      'a:has-text("Изчисти")',
-      'a:has-text("Нулиране")',
-    ].join(', ');
-
-    // This is not universal — many Shopify themes don't show a clear button just for sort
-    const clearLink = page.locator(clearSel);
-    if ((await clearLink.count()) === 0) {
-      test.skip(true, 'Theme does not render a clear/reset link for sort state');
-      return;
-    }
-    await expect(clearLink.first()).toBeVisible();
-  });
-
   // ── Pagination / load more ────────────────────────────────────────────────
-
-  test('collection shows pagination or load-more when there are many products', async ({
-    page,
-  }) => {
-    const collectionUrl = await getFirstCollectionUrl(page);
-    if (!collectionUrl) test.skip(true, 'No collection link found');
-
-    await page.goto(`${collectionUrl}?sort_by=title-ascending`, { waitUntil: 'domcontentloaded' });
-
-    const cards = page.locator(PRODUCT_GRID_SEL);
-    const count = await cards.count();
-    if (count < 12) {
-      test.skip(true, `Only ${count} products — pagination not expected`);
-      return;
-    }
-
-    const paginationSel = [
-      '.pagination',
-      'a[href*="page=2"]',
-      'button:has-text("Load more")',
-      'button:has-text("Зареди още")',
-      '[data-load-more]',
-      '[class*="pagination"]',
-    ].join(', ');
-
-    const pager = page.locator(paginationSel);
-    if ((await pager.count()) === 0) {
-      test.skip(true, 'No pagination element found — infinite scroll may be used');
-      return;
-    }
-    await expect(pager.first()).toBeVisible();
-  });
 });

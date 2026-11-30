@@ -147,50 +147,78 @@ test.describe('21 · Trust signals', { tag: ['@full'] }, () => {
 
   // ── Product page trust elements ───────────────────────────────────────────
 
-  test('product page mentions shipping or delivery information', async ({ page }) => {
+  test('product — shared trust information', async ({ page }) => {
+    test.setTimeout(test.info().timeout * 3);
     await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
+    await pageCheck('product page mentions shipping or delivery information', async step => {
+      const shippingSel = [
+        '[class*="shipping"]',
+        '[class*="delivery"]',
+        '[class*="доставка"]',
+        ':has-text("Free shipping")',
+        ':has-text("Безплатна доставка")',
+        ':has-text("Доставка")',
+        ':has-text("Shipping")',
+        ':has-text("ships")',
+      ].join(', ');
 
-    const shippingSel = [
-      '[class*="shipping"]',
-      '[class*="delivery"]',
-      '[class*="доставка"]',
-      ':has-text("Free shipping")',
-      ':has-text("Безплатна доставка")',
-      ':has-text("Доставка")',
-      ':has-text("Shipping")',
-      ':has-text("ships")',
-    ].join(', ');
+      const el = page.locator(shippingSel).first();
+      if ((await el.count()) === 0) {
+        skipPageCheck(
+          step,
+          'product page mentions shipping or delivery information',
+          'No shipping information found on product page',
+        );
+        return;
+      }
+      await expect(el).toBeVisible();
+    });
+    await pageCheck('product page mentions return or money-back information', async step => {
+      const returnSel = [
+        '[class*="return"]',
+        '[class*="refund"]',
+        '[class*="guarantee"]',
+        ':has-text("Returns")',
+        ':has-text("Върни")',
+        ':has-text("Върнe")',
+        ':has-text("money back")',
+        ':has-text("Money-back")',
+        ':has-text("Гаранция")',
+        ':has-text("Рефунд")',
+      ].join(', ');
 
-    const el = page.locator(shippingSel).first();
-    if ((await el.count()) === 0) {
-      test.skip(true, 'No shipping information found on product page');
-      return;
-    }
-    await expect(el).toBeVisible();
-  });
+      const el = page.locator(returnSel).first();
+      if ((await el.count()) === 0) {
+        skipPageCheck(
+          step,
+          'product page mentions return or money-back information',
+          'No return/refund mention found on product page',
+        );
+        return;
+      }
+      await expect(el).toBeVisible();
+    });
+    await pageCheck('product page has social share buttons (if enabled)', async step => {
+      const shareSel = [
+        '[class*="share"]',
+        '[aria-label*="Share"]',
+        '[aria-label*="Сподели"]',
+        'a[href*="facebook.com/sharer"]',
+        'a[href*="twitter.com/intent"]',
+        'a[href*="pinterest.com/pin"]',
+      ].join(', ');
 
-  test('product page mentions return or money-back information', async ({ page }) => {
-    await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-
-    const returnSel = [
-      '[class*="return"]',
-      '[class*="refund"]',
-      '[class*="guarantee"]',
-      ':has-text("Returns")',
-      ':has-text("Върни")',
-      ':has-text("Върнe")',
-      ':has-text("money back")',
-      ':has-text("Money-back")',
-      ':has-text("Гаранция")',
-      ':has-text("Рефунд")',
-    ].join(', ');
-
-    const el = page.locator(returnSel).first();
-    if ((await el.count()) === 0) {
-      test.skip(true, 'No return/refund mention found on product page');
-      return;
-    }
-    await expect(el).toBeVisible();
+      const shareBtn = page.locator(shareSel).first();
+      if ((await shareBtn.count()) === 0) {
+        skipPageCheck(
+          step,
+          'product page has social share buttons (if enabled)',
+          'No social share buttons found',
+        );
+        return;
+      }
+      await expect(shareBtn).toBeVisible();
+    });
   });
 
   // ── Social proof ──────────────────────────────────────────────────────────
@@ -220,25 +248,5 @@ test.describe('21 · Trust signals', { tag: ['@full'] }, () => {
       return;
     }
     await expect(reviews).toBeVisible();
-  });
-
-  test('product page has social share buttons (if enabled)', async ({ page }) => {
-    await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
-
-    const shareSel = [
-      '[class*="share"]',
-      '[aria-label*="Share"]',
-      '[aria-label*="Сподели"]',
-      'a[href*="facebook.com/sharer"]',
-      'a[href*="twitter.com/intent"]',
-      'a[href*="pinterest.com/pin"]',
-    ].join(', ');
-
-    const shareBtn = page.locator(shareSel).first();
-    if ((await shareBtn.count()) === 0) {
-      test.skip(true, 'No social share buttons found');
-      return;
-    }
-    await expect(shareBtn).toBeVisible();
   });
 });

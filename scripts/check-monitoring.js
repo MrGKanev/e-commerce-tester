@@ -40,7 +40,19 @@ for (const platform of ['shopify', 'woocommerce']) {
     );
     assert.equal(result.status, mismatch ? 1 : 0);
     const results = JSON.parse(fs.readFileSync(path.join(dir, 'results.json')));
-    assert.equal(results.stats.unexpected, mismatch ? 3 : 0);
+    assert.equal(results.stats.unexpected, mismatch ? (platform === 'woocommerce' ? 2 : 3) : 0);
+    if (mismatch && platform === 'woocommerce') {
+      const allSpecs = suites =>
+        suites.flatMap(suite => [...(suite.specs || []), ...allSpecs(suite.suites || [])]);
+      const grouped = allSpecs(results.suites).find(
+        spec => spec.title === 'public products — shared inventory and currency',
+      );
+      const steps = grouped.tests.flatMap(test => test.results.flatMap(attempt => attempt.steps || []));
+      for (const title of ['minimum public product count', 'expected store currency'])
+        assert.ok(steps.some(step => step.title === title && step.error), `${title} must fail`);
+      const payment = allSpecs(results.suites).find(spec => spec.title === 'expected payment control is visible and enabled');
+      assert.equal(payment.tests[0].status, 'unexpected');
+    }
     const scripts = JSON.parse(fs.readFileSync(path.join(dir, 'third-party-scripts.json')));
     assert.deepEqual(scripts.scripts, ['http://localhost:45994/tracker.js']);
   }

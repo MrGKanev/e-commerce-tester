@@ -6,6 +6,7 @@
  * Tests soft-skip if the switcher is absent (feature not enabled).
  */
 import { test, expect } from './fixtures';
+import { pageCheck, skipPageCheck } from './page-check';
 import { BASE, goto } from './helpers';
 
 // ── Selectors ─────────────────────────────────────────────────────────────────
@@ -53,18 +54,79 @@ function parseCurrencyCode(priceText: string): string {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('26 · Multi-currency & i18n', { tag: ["@full"] }, () => {
-
+test.describe('26 · Multi-currency & i18n', { tag: ['@full'] }, () => {
   // ── Switcher presence ──────────────────────────────────────────────────────
 
-  test('currency switcher is present in the page', async ({ page }) => {
+  test('currency — shared passive observations', async ({ page }) => {
+    test.setTimeout(test.info().timeout * 3);
     await goto(page, '/');
-    const switcher = page.locator(CURRENCY_SWITCHER_SEL).first();
-    if ((await switcher.count()) === 0) {
-      test.skip(true, 'Currency switcher not found — Shopify Markets or multi-currency app may not be enabled');
-      return;
-    }
-    await expect(switcher).toBeVisible();
+    await pageCheck('currency switcher is present in the page', async step => {
+      const switcher = page.locator(CURRENCY_SWITCHER_SEL).first();
+      if ((await switcher.count()) === 0) {
+        skipPageCheck(
+          step,
+          'currency switcher is present in the page',
+          'Currency switcher not found — Shopify Markets or multi-currency app may not be enabled',
+        );
+        return;
+      }
+      await expect(switcher).toBeVisible();
+    });
+    await pageCheck('prices on the page share a consistent currency symbol', async step => {
+      const priceEls = page.locator(PRICE_SEL);
+      const count = await priceEls.count();
+      if (count < 2) {
+        skipPageCheck(
+          step,
+          'prices on the page share a consistent currency symbol',
+          'Not enough price elements to check consistency',
+        );
+        return;
+      }
+
+      const symbols = new Set<string>();
+      for (let i = 0; i < Math.min(count, 10); i++) {
+        const text = (await priceEls.nth(i).textContent())?.trim();
+        if (text) {
+          const sym = parseCurrencyCode(text);
+          if (sym) symbols.add(sym);
+        }
+      }
+
+      expect(
+        symbols.size,
+        `Mixed currency symbols on homepage: ${[...symbols].join(', ')}`,
+      ).toBeLessThanOrEqual(1);
+    });
+    await pageCheck(
+      'Shopify Markets meta tag or JSON is present when multi-currency is enabled',
+      async step => {
+        const currency = page
+          .locator('meta[name="currency"], meta[property="og:price:currency"], [data-currency]')
+          .first();
+        if ((await currency.count()) === 0)
+          skipPageCheck(
+            step,
+            'Shopify Markets meta tag or JSON is present when multi-currency is enabled',
+            'No currency metadata — Markets may not be active',
+          );
+        const currencyMeta = await currency.evaluate(
+          (el): string => (el as HTMLMetaElement).content ?? el.getAttribute('data-currency') ?? '',
+        );
+
+        if (!currencyMeta) {
+          skipPageCheck(
+            step,
+            'Shopify Markets meta tag or JSON is present when multi-currency is enabled',
+            'No currency meta tag — Markets may not be active',
+          );
+          return;
+        }
+
+        // Should be a valid ISO 4217 code (3 uppercase letters)
+        expect(currencyMeta).toMatch(/^[A-Z]{3}$/);
+      },
+    );
   });
 
   test('language / locale switcher is present in the page', async ({ page }) => {
@@ -114,8 +176,12 @@ test.describe('26 · Multi-currency & i18n', { tag: ["@full"] }, () => {
     } else {
       // Button-based switcher — click to open, then pick first option
       await switcher.click();
-      await expect(page.locator('[data-currency-option], .currency-option, .localization-form__item').first()).toBeVisible();
-      const options = page.locator('[data-currency-option], .currency-option, .localization-form__item').all();
+      await expect(
+        page.locator('[data-currency-option], .currency-option, .localization-form__item').first(),
+      ).toBeVisible();
+      const options = page
+        .locator('[data-currency-option], .currency-option, .localization-form__item')
+        .all();
       const opts = await options;
       if (opts.length === 0) {
         test.skip(true, 'Currency dropdown items not found');
@@ -124,7 +190,13 @@ test.describe('26 · Multi-currency & i18n', { tag: ["@full"] }, () => {
       await opts[0].click();
     }
 
-    await expect.poll(async () => page.url() !== urlBefore || (await priceEl.textContent())?.trim() !== priceBefore, { message: 'Currency switch changed neither price nor URL' }).toBe(true);
+    await expect
+      .poll(
+        async () =>
+          page.url() !== urlBefore || (await priceEl.textContent())?.trim() !== priceBefore,
+        { message: 'Currency switch changed neither price nor URL' },
+      )
+      .toBe(true);
     await expect(priceEl).toBeVisible();
 
     // Price text or URL should have changed
@@ -144,31 +216,6 @@ test.describe('26 · Multi-currency & i18n', { tag: ["@full"] }, () => {
   });
 
   // ── Price consistency ──────────────────────────────────────────────────────
-
-  test('prices on the page share a consistent currency symbol', async ({ page }) => {
-    await goto(page, '/');
-
-    const priceEls = page.locator(PRICE_SEL);
-    const count = await priceEls.count();
-    if (count < 2) {
-      test.skip(true, 'Not enough price elements to check consistency');
-      return;
-    }
-
-    const symbols = new Set<string>();
-    for (let i = 0; i < Math.min(count, 10); i++) {
-      const text = (await priceEls.nth(i).textContent())?.trim();
-      if (text) {
-        const sym = parseCurrencyCode(text);
-        if (sym) symbols.add(sym);
-      }
-    }
-
-    expect(
-      symbols.size,
-      `Mixed currency symbols on homepage: ${[...symbols].join(', ')}`,
-    ).toBeLessThanOrEqual(1);
-  });
 
   // ── Language / locale switching ────────────────────────────────────────────
 
@@ -200,8 +247,12 @@ test.describe('26 · Multi-currency & i18n', { tag: ["@full"] }, () => {
       }
     } else {
       await switcher.click();
-      await expect(page.locator('[data-locale-option], .language-option, .localization-form__item').first()).toBeVisible();
-      const items = page.locator('[data-locale-option], .language-option, .localization-form__item');
+      await expect(
+        page.locator('[data-locale-option], .language-option, .localization-form__item').first(),
+      ).toBeVisible();
+      const items = page.locator(
+        '[data-locale-option], .language-option, .localization-form__item',
+      );
       if ((await items.count()) === 0) {
         test.skip(true, 'Language dropdown items not found');
         return;
@@ -209,7 +260,14 @@ test.describe('26 · Multi-currency & i18n', { tag: ["@full"] }, () => {
       await items.first().click();
     }
 
-    await expect.poll(async () => page.url() !== urlBefore || await page.locator('html').getAttribute('lang') !== localeBefore, { message: 'Locale switch did not change URL or document language' }).toBe(true);
+    await expect
+      .poll(
+        async () =>
+          page.url() !== urlBefore ||
+          (await page.locator('html').getAttribute('lang')) !== localeBefore,
+        { message: 'Locale switch did not change URL or document language' },
+      )
+      .toBe(true);
     // A locale switch usually changes the URL path (/en, /bg, etc.) or sets a cookie
     const url = page.url();
     expect(url, 'Page did not navigate after locale switch').toBeTruthy();
@@ -217,22 +275,6 @@ test.describe('26 · Multi-currency & i18n', { tag: ["@full"] }, () => {
   });
 
   // ── Shopify Markets API ────────────────────────────────────────────────────
-
-  test('Shopify Markets meta tag or JSON is present when multi-currency is enabled', async ({ page }) => {
-    await goto(page, '/');
-
-    const currency = page.locator('meta[name="currency"], meta[property="og:price:currency"], [data-currency]').first();
-    if ((await currency.count()) === 0) test.skip(true, 'No currency metadata — Markets may not be active');
-    const currencyMeta = await currency.evaluate((el): string => (el as HTMLMetaElement).content ?? el.getAttribute('data-currency') ?? '');
-
-    if (!currencyMeta) {
-      test.skip(true, 'No currency meta tag — Markets may not be active');
-      return;
-    }
-
-    // Should be a valid ISO 4217 code (3 uppercase letters)
-    expect(currencyMeta).toMatch(/^[A-Z]{3}$/);
-  });
 
   test('/localization endpoint returns valid JSON', async ({ request }) => {
     const resp = await request.get(`${BASE}/?section_id=localization-form`);
