@@ -11,6 +11,7 @@ import { waitForContent, BASE } from './helpers';
  */
 import { pageCheck, skipPageCheck } from './page-check';
 import { test, expect } from './fixtures';
+import { createHash } from 'node:crypto';
 
 // ─── Shared: fetch headers once per describe block ───────────────────────────
 
@@ -226,28 +227,47 @@ test.describe('20b · Exposed API keys in JavaScript bundles', { tag: ['@full'] 
     responses: import('@playwright/test').Response[],
   ) {
     const findings: string[] = [];
+    const unavailable: string[] = [];
     for (const response of responses) {
       const url = response.url();
       if (!url.includes(new URL(BASE).hostname) && !url.includes('myshopify.com')) continue;
       let body: string;
+      let browserReason = 'browser body unavailable';
       try {
-        if (response.status() >= 300 && response.status() < 400)
-          throw new Error('Redirect or cached response has no script body');
+        if (response.status() < 200 || response.status() >= 300) {
+          browserReason = `browser HTTP ${response.status()}`;
+          throw new Error('Browser response has no usable script body');
+        }
         body = await response.text();
       } catch {
+        let fallbackReason = 'fallback request or body unavailable';
         try {
-          body = await (await page.context().request.get(url, { timeout: 10_000 })).text();
+          const fallback = await page.context().request.get(url, { timeout: 10_000 });
+          if (!fallback.ok()) {
+            fallbackReason = `fallback HTTP ${fallback.status()}`;
+            throw new Error(fallbackReason);
+          }
+          body = await fallback.text();
         } catch {
+          const fingerprint = createHash('sha256').update(url).digest('hex').slice(0, 16);
+          unavailable.push(
+            `${new URL(url).origin} [sha256:${fingerprint}]: ${browserReason}; ${fallbackReason}`,
+          );
           continue;
         }
       }
       for (const { name, regex } of DANGEROUS_PATTERNS)
         if (regex.test(body)) findings.push(`[${name}] found in: ${url}`);
     }
+    if (unavailable.length)
+      test.info().annotations.push({
+        type: 'bundle-scan-incomplete',
+        description: `Script body unavailable from browser and fallback: ${unavailable.join(', ')}`,
+      });
     expect(
-      findings,
-      `Private API keys detected in JavaScript bundles:\n${findings.join('\n')}`,
-    ).toHaveLength(0);
+      { findings, unavailable },
+      `JavaScript key scan: ${findings.length} finding(s), ${unavailable.length} unverified script(s).\n${[...findings, ...unavailable].join('\n')}`,
+    ).toEqual({ findings: [], unavailable: [] });
   }
 
   function observeScripts(page: import('@playwright/test').Page) {

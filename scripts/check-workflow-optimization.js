@@ -149,8 +149,8 @@ async function main() {
       if (mode === 'state') {
         assert.equal(
           observedCookie,
-          true,
-          'Fixture must expose shared-context state across sort navigations',
+          false,
+          'Sort contexts must isolate cookies across navigations',
         );
         assert.equal(sorts.length, 5);
       }

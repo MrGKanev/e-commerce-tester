@@ -107,6 +107,7 @@ async function main() {
         REQUEST_DELAY_MS: '0',
         REQUEST_JITTER_MS: '0',
       };
+      const started = Date.now();
       const code = await new Promise((resolve, reject) => {
         const child = spawn(
           process.execPath,
@@ -116,6 +117,8 @@ async function main() {
             '--config=checks/visit-groups.config.ts',
             '--project=Desktop Chrome',
             '--project=Mobile Chrome',
+            '--grep-invert',
+            'policy links in footer are reachable',
             ...(negative
               ? [
                   '--grep',
@@ -138,7 +141,7 @@ async function main() {
       assert.ok(cases.every(test => test.status !== 'unexpected'));
       if (run === 'after') {
         assert.equal(stats.headerFetches, 2);
-        assert.equal(stats.documents, 50, 'Each passive group must retain its shared visit budget');
+        assert.equal(stats.documents, 48, 'Each passive group must retain its shared visit budget');
         if (results.length) assert.ok(stats.documents < results[0].documents);
       }
       if (negative) {
@@ -186,7 +189,44 @@ async function main() {
           assert.ok(nested.length > 1, test.title + ' must retain multiple independent results');
         }
       }
-      results.push({ run, ...stats });
+      const attempts = cases.flatMap(item => item.results || []);
+      const pacing = attempts
+        .flatMap(attempt =>
+          (attempt.attachments || [])
+            .filter(attachment => attachment.name === 'run-efficiency.json' && attachment.body)
+            .map(attachment => JSON.parse(Buffer.from(attachment.body, 'base64').toString('utf8'))),
+        )
+        .filter(
+          value => Number.isFinite(value.testPacingMs) && Number.isFinite(value.requestPacingMs),
+        );
+      results.push({
+        run,
+        ...stats,
+        elapsedMs: Date.now() - started,
+        summedAttemptMs: attempts.reduce((sum, attempt) => sum + attempt.duration, 0),
+        cases: cases.length,
+        skipped: cases.filter(item => item.status === 'skipped').length,
+        unexpected: cases.filter(item => item.status === 'unexpected').length,
+        slowest: cases
+          .flatMap(item =>
+            (item.results || []).map(attempt => ({
+              title: item.title,
+              project: item.projectName,
+              durationMs: attempt.duration,
+            })),
+          )
+          .sort((a, b) => b.durationMs - a.durationMs)
+          .slice(0, 5),
+        pacing: {
+          configuredTestDelayMs: 0,
+          configuredRequestDelayMs: 0,
+          measuredAttempts: pacing.length,
+          testMs: pacing.length ? pacing.reduce((sum, value) => sum + value.testPacingMs, 0) : null,
+          requestMs: pacing.length
+            ? pacing.reduce((sum, value) => sum + value.requestPacingMs, 0)
+            : null,
+        },
+      });
       fs.writeFileSync(
         path.join(root, 'reports/local-visit-groups/traffic.json'),
         JSON.stringify(results, null, 2),

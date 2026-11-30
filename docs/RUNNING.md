@@ -35,6 +35,8 @@ To run one named `pageCheck` inside a grouped scenario, supply its exact step na
 docker compose run --build --rm -T -v "$PWD/sites.json:/app/sites.json:ro" e2e pnpm test:full --site=my-store --grep='footer — shared passive navigation checks' --check-step='footer has at least 3 links'
 ```
 
+Use `pnpm list:check-steps` inside the Docker checks service to list statically discoverable grouped checks; add `--group <text>` to filter. Entries containing `${...}` are dynamic patterns, not exact selection values. The index is derived from source and can omit nonliteral calls; it makes no store requests.
+
 Desktop projects cover the full suite. Mobile Chrome (Pixel 7) and Mobile Safari (iPhone 13) select mobile, visual, accessibility, keyboard, content, inventory visual, shared-page and commerce consistency specs. Desktop specs that resize the viewport are distinct from these touch/device projects.
 
 Lighthouse runs only in the first selected Chromium project. Firefox and WebKit skip it. For unattended execution with configurable per-store intervals, use the [long-running Docker scheduler](SCHEDULER.md).

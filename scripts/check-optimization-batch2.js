@@ -120,7 +120,9 @@ async function main() {
       assert.equal(documents, before ? 42 : missing ? 10 : 20, 'Document visits');
       assert.equal(sortPaths.length, missing ? 0 : 10, 'Every sort option runs per profile');
       if (before) {
-        console.log(`before: ${cases.length} cases, ${documents} documents, ${sortPaths.length} sort targets`);
+        console.log(
+          `before: ${cases.length} cases, ${documents} documents, ${sortPaths.length} sort targets`,
+        );
         continue;
       }
       for (const item of cases) {
@@ -165,6 +167,9 @@ async function main() {
         if (mode === 'negative' && title.includes('sort discovery')) {
           assert.ok(nested.some(step => step.title.includes('price-descending') && step.error));
           assert.ok(nested.some(step => step.title.includes('created-descending') && !step.error));
+          const attachments = item.results.flatMap(result => result.attachments || []);
+          assert.ok(attachments.some(a => a.name === 'sort-price-descending-screenshot'));
+          assert.ok(attachments.some(a => a.name === 'sort-price-descending-trace'));
         }
         if (mode === 'negative' && title.includes('cookie flag')) {
           assert.ok(nested.some(step => step.title.includes('Secure flag') && step.error));
