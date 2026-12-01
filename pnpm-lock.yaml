@@ -178,6 +178,9 @@ importers:
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
+      robots-parser:
+        specifier: 3.0.1
+        version: 3.0.1
     devDependencies:
       '@axe-core/playwright':
         specifier: ^4.14.0

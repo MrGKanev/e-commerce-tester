@@ -7,7 +7,9 @@ const directory = process.env.SHARED_VISITS_DIRECTORY;
 export default defineConfig({
   testDir: '.',
   testMatch: 'shared-visits.spec.ts',
-  grep: /third-party script inventory|page load WebSocket|pageCheck|homepage smoke|remaining passive|product — passive|Mobile viewport|structured data and Open Graph|content —|inventory snapshot|inventory snapshots|Shared inventory —|SEO — metadata|modern web —/,
+  grep: process.env.SHARED_VISITS_COMPARE
+    ? undefined
+    : /third-party script inventory|page load WebSocket|pageCheck|homepage smoke|remaining passive|product — passive|Mobile viewport|structured data and Open Graph|content —|inventory snapshot|inventory snapshots|Shared inventory —|SEO — metadata|modern web —/,
   workers: 1,
   retries: 0,
   timeout: 30000,

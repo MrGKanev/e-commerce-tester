@@ -1,18 +1,26 @@
 import http from 'node:http';
+import path from 'node:path';
 import { createHash } from 'node:crypto';
 import type { Duplex } from 'node:stream';
-import '../tests/01-homepage.spec';
-import '../tests/04-product.spec';
-import '../tests/14-structured-data.spec';
-import '../tests/29-content.spec';
-import '../tests/30-inventory-visual.spec';
-import '../tests/35-seo-inventory.spec';
-import '../tests/38-third-party-scripts.spec';
-import '../tests/43-modern-web.spec';
+import { createRequire } from 'node:module';
 import { test, expect } from '../tests/fixtures';
 import { pageCheck } from '../tests/page-check';
 import { prepareInteractionProbe } from '../tests/modern-web-interactions';
 import { auditModernWebProbes } from '../tests/modern-web-page-audit';
+
+const source = process.env.SHARED_VISITS_TEST_ROOT || path.resolve(__dirname, '..');
+const load = createRequire(__filename);
+for (const file of [
+  '01-homepage',
+  '04-product',
+  '14-structured-data',
+  '29-content',
+  '30-inventory-visual',
+  '35-seo-inventory',
+  '38-third-party-scripts',
+  '43-modern-web',
+])
+  load(path.join(source, 'tests', `${file}.spec.ts`));
 
 test('pageCheck preserves failures and continues after exceptions and optional skips', async ({}, info) => {
   test.fail(true, 'Independent inspector errors must still fail the enclosing scenario');

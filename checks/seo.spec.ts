@@ -6,6 +6,57 @@ import {
   type SeoDocument,
 } from '../tests/seo-audit';
 import type { InventoryPage } from '../tests/inventory';
+import { inspectCrawlerPolicy, inspectLlmsText } from '../tests/ai-discovery';
+
+test('AI crawler policy respects specific groups, path precedence and does not expose queries', () => {
+  const robots = 'User-agent: *\nDisallow: /\nAllow: /products/public\nUser-agent: GPTBot\nDisallow: /\nUser-agent: OAI-SearchBot\nDisallow:\n';
+  const report = inspectCrawlerPolicy('https://store.example/robots.txt', robots, [
+    { url: 'https://store.example/products/public?secret=value', type: 'product', language: 'en' },
+    { url: 'https://store.example/products/private', type: 'product', language: 'en' },
+    { url: 'https://other.example/', type: 'home', language: 'en' },
+  ]);
+  const status = (index: number, token: string) => report.pages[index].decisions.find(item => item.token === token)?.status;
+  expect(status(0, 'GPTBot')).toBe('disallowed');
+  expect(status(0, 'OAI-SearchBot')).toBe('allowed');
+  expect(status(0, 'Googlebot')).toBe('allowed');
+  expect(status(1, 'Googlebot')).toBe('disallowed');
+  expect(status(2, 'Googlebot')).toBe('unverified');
+  expect(JSON.stringify(report)).not.toContain('secret');
+});
+
+test('AI crawler policy does not confuse bot-only disallow with global blocking', () => {
+  const report = inspectCrawlerPolicy('https://store.example/robots.txt', 'User-agent: *\nAllow: /\nUser-agent: GPTBot\nDisallow: /\n', [entry]);
+  expect(report.pages[0].decisions.find(item => item.token === 'GPTBot')?.status).toBe('disallowed');
+  expect(report.pages[0].decisions.find(item => item.token === 'Googlebot')?.status).toBe('allowed');
+});
+
+test('AI crawler policy preserves user-agent groups around ignored records and marks prefix ambiguity', () => {
+  const report = inspectCrawlerPolicy('https://store.example/robots.txt', 'User-agent: OAI-SearchBot\nSitemap: https://store.example/sitemap.xml\nUser-agent: GPTBot\nDisallow: /private\nUser-agent: Google\nDisallow: /\n', [{ ...entry, url: 'https://store.example/private' }]);
+  expect(report.pages[0].decisions.find(item => item.token === 'GPTBot')?.status).toBe('disallowed');
+  expect(report.pages[0].decisions.find(item => item.token === 'OAI-SearchBot')?.status).toBe('disallowed');
+  expect(report.pages[0].decisions.find(item => item.token === 'Googlebot')?.status).toBe('unverified');
+  const wildcard = inspectCrawlerPolicy('https://store.example/robots.txt', 'User-agent: Googlebot*\nDisallow: /\n', [entry]);
+  expect(wildcard.pages[0].decisions.find(item => item.token === 'Googlebot')?.status).toBe('unverified');
+  const missing = inspectCrawlerPolicy('https://store.example/robots.txt', '# User-agent: *\nDisallow: /\n', [entry]);
+  expect(missing.pages[0].decisions.find(item => item.token === 'Googlebot')).toMatchObject({ status: 'unverified', reason: 'no-valid-user-agent' });
+});
+
+test('AI crawler policy leaves additional training signals unverified', () => {
+  const report = inspectCrawlerPolicy('https://store.example/robots.txt', 'User-agent: *\nAllow: /\nContent-Signal: ai-train=no\n', [entry]);
+  expect(report.otherTrainingSignalDetected).toBe(true);
+  expect(report.pages[0].decisions.find(item => item.token === 'ClaudeBot')?.status).toBe('unverified');
+  expect(report.pages[0].decisions.find(item => item.token === 'ClaudeBot')).toMatchObject({ reason: 'additional-training-signal' });
+  expect(report.pages[0].decisions.find(item => item.token === 'OAI-SearchBot')?.status).toBe('allowed');
+});
+
+test('optional llms.txt distinguishes missing, HTML, valid and failed responses', () => {
+  expect(inspectLlmsText(404, 'text/html', '')).toMatchObject({ status: 'absent' });
+  expect(inspectLlmsText(503, 'text/plain', '')).toMatchObject({ status: 'unverified' });
+  expect(inspectLlmsText(200, 'text/html', '<html>fallback</html>')).toMatchObject({ status: 'html-response' });
+  expect(inspectLlmsText(200, 'application/pdf', '%PDF')).toMatchObject({ status: 'non-text-response' });
+  expect(inspectLlmsText(200, 'text/plain', '# Shop\n\n- [Catalog](/catalog)')).toMatchObject({ status: 'present', hasHeading: true, hasMarkdownLink: true });
+  expect(inspectLlmsText(200, 'text/plain', 'x'.repeat(512_001))).toMatchObject({ status: 'unverified', reason: 'size-limit' });
+});
 
 const entry: InventoryPage = {
   url: 'https://store.example/product/a',

@@ -200,6 +200,29 @@ for (const [options, rule] of [
     expect(report.findings.map(item => item.rule)).toContain(rule);
     expect(report.findings.every(item => item.severity === 'warning')).toBe(true);
   });
+
+for (const broken of [false, true])
+  test(`context action menu retains keyboard entry coverage: broken=${broken}`, async ({ page }) => {
+    const body = `<article id="context-card" aria-label="Item actions">${menuFixture({ noSubmenu: true, badEntry: broken })}</article><script>
+      document.getElementById('context-card').addEventListener('contextmenu', event => {
+        event.preventDefault();
+        document.getElementById('menu').hidden = false;
+      });
+    </script>`;
+    const guard = await load(page, body);
+    const report = await inspectMenuNavigation(page);
+    if (broken) expect(report.findings.map(item => item.rule)).toContain('menu-keyboard-entry');
+    else {
+      expect(report.findings).toEqual([]);
+      expect(report.observations[0]).toMatchObject({
+        status: 'observed',
+        entered: { visible: true, focusInside: true },
+        rootDismiss: { closed: { visible: false, triggerFocused: true } },
+      });
+    }
+    expect(guard.counts().blockedRequests).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { activations: number }).activations)).toBe(0);
+  });
 for (const options of [{ request: true }, { replace: true }, { nestedSubmit: true }])
   test(`menu unsafe/dependent state stays unverified ${JSON.stringify(options)}`, async ({
     page,
@@ -217,6 +240,47 @@ for (const options of [{ request: true }, { replace: true }, { nestedSubmit: tru
         await page.evaluate(() => (window as unknown as { nestedArrows: number }).nestedArrows),
       ).toBe(0);
   });
+
+for (const target of ['top', 'nested'] as const)
+  for (const delayed of [false, true])
+  test(`menu probe preserves authored ${target} focus redirection delayed=${delayed}`, async ({ page }) => {
+    await load(
+      page,
+      `${menuFixture()}<script>
+        window.redirects = 0;
+        window.redirectedKeys = 0;
+        document.addEventListener('keydown', event => { if (event.target.id === 'after') window.redirectedKeys++; });
+        document.getElementById('${target}').addEventListener('focus', () => {
+          window.redirects++;
+          ${delayed ? "setTimeout(() => document.getElementById('after').focus(), 0);" : "document.getElementById('after').focus();"}
+        });
+      </script>`,
+    );
+    await page.locator('#before').focus();
+    const report = await inspectMenuNavigation(page);
+    expect(report.observations[0]).toMatchObject({ status: 'unverified' });
+    expect(report.findings).toEqual([]);
+    await expect(page.locator('#after')).toBeFocused();
+    expect(await page.evaluate(() => (window as unknown as { redirects: number }).redirects)).toBe(1);
+    expect(await page.evaluate(() => (window as unknown as { redirectedKeys: number }).redirectedKeys)).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { activations: number }).activations)).toBe(0);
+  });
+
+test('menu probe stops when focus leaves and returns before observation', async ({ page }) => {
+  await load(page, `${menuFixture({ noSubmenu: true })}<script>
+    window.arrows = 0;
+    topButton.addEventListener('keydown', event => { if (event.key === 'ArrowDown') window.arrows++; });
+    topButton.addEventListener('focus', () => {
+      setTimeout(() => { document.getElementById('after').focus(); topButton.focus(); }, 0);
+    }, { once: true });
+  </script>`);
+  await page.locator('#before').focus();
+  const report = await inspectMenuNavigation(page);
+  expect(report.observations[0]).toMatchObject({ status: 'unverified' });
+  expect(report.findings).toEqual([]);
+  await expect(page.locator('#top')).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { arrows: number }).arrows)).toBe(0);
+});
 
 test('submitters, ambiguous targets and unrelated active modals are never entered', async ({
   page,

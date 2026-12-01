@@ -13,8 +13,10 @@ async function main() {
   fs.mkdirSync(output, { recursive: true });
   const css = fs.readFileSync(path.join(root, 'web/tailwind.css'));
   let mode,
-    requests = {};
+    requests = {},
+    documents = 0;
   const server = http.createServer((req, res) => {
+    if (req.headers['sec-fetch-dest'] === 'document') documents++;
     const url = new URL(req.url, 'http://localhost');
     requests[url.pathname] = (requests[url.pathname] || 0) + 1;
     if (url.pathname === '/fixture.css') {
@@ -42,7 +44,10 @@ async function main() {
       return res.end('Cookie changed');
     }
     if (url.pathname.startsWith('/policies/')) {
-      const changed = mode === 'policy-cookie' && url.pathname.endsWith('privacy-policy') && (req.headers.cookie || '').includes('policy_probe=changed');
+      const changed =
+        mode === 'policy-cookie' &&
+        url.pathname.endsWith('privacy-policy') &&
+        (req.headers.cookie || '').includes('policy_probe=changed');
       res.writeHead(changed ? 404 : 200, {
         'cache-control': mode === 'policy-private' ? 'private' : 'public, max-age=60',
         ...(mode === 'policy-vary' ? { vary: 'Cookie' } : {}),
@@ -68,7 +73,9 @@ async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
   try {
-    for (mode of [
+    const comparison = Boolean(process.env.BATCH4_BEFORE_ROOT);
+    const measurements = [];
+    const modes = [
       'mobile',
       'security',
       'security-negative',
@@ -82,9 +89,17 @@ async function main() {
       'policy-private',
       'policy-vary',
       'policy-cookie',
-    ]) {
+    ];
+    const runs = comparison
+      ? ['before', 'after'].flatMap(run =>
+          ['mobile', 'security', 'cart', 'recommendations', 'policy'].map(mode => ({ run, mode })),
+        )
+      : modes.map(mode => ({ run: 'normal', mode }));
+    for (const entry of runs) {
+      mode = entry.mode;
       requests = {};
-      const grep = {
+      documents = 0;
+      const currentGrep = {
         mobile: '04 · Product page — a.*product — shared mobile viewport checks',
         security: 'homepage — shared JavaScript key checks',
         'security-negative': 'homepage — shared JavaScript key checks',
@@ -99,6 +114,17 @@ async function main() {
         'policy-vary': 'footer — shared passive navigation checks',
         'policy-cookie': 'footer — shared passive navigation checks',
       }[mode];
+      const beforeGrep = {
+        mobile:
+          '04 · Product page — a.*(add-to-cart is accessible on mobile viewport|product image fills appropriate width on mobile|no horizontal overflow on mobile product page)',
+        security:
+          'homepage JavaScript bundles contain no private API keys|inline <script> tags on homepage contain no private API keys',
+        cart: 'cart shows product name after adding|cart shows a price / subtotal|checkout button is visible when cart has items|checkout button links to /checkout',
+        recommendations:
+          'product — shared recommendation checks|frequently bought together section renders correctly',
+        policy: 'footer — shared passive navigation checks|policy links in footer are reachable',
+      }[mode];
+      const grep = entry.run === 'before' ? beforeGrep : currentGrep;
       const env = {
         ...process.env,
         STORE_URL: origin,
@@ -114,8 +140,10 @@ async function main() {
         TEST_JITTER_MS: '0',
         REQUEST_DELAY_MS: '0',
         REQUEST_JITTER_MS: '0',
-        OPTIMIZATION_RESULTS: path.join(output, mode + '.json'),
+        BATCH4_SOURCE: entry.run === 'before' ? process.env.BATCH4_BEFORE_ROOT : root,
+        OPTIMIZATION_RESULTS: path.join(output, `${comparison ? entry.run + '-' : ''}${mode}.json`),
       };
+      const started = Date.now();
       const code = await new Promise((resolve, reject) => {
         const child = spawn(
           process.execPath,
@@ -146,6 +174,24 @@ async function main() {
         mode,
       );
       const report = JSON.parse(fs.readFileSync(env.OPTIMIZATION_RESULTS));
+      if (comparison) {
+        const cases = specs(report.suites).flatMap(spec => spec.tests);
+        assert.ok(cases.length, `${entry.run} ${mode} selected no cases`);
+        assert.ok(cases.every(test => test.status === 'expected' || test.status === 'skipped'));
+        measurements.push({
+          run: entry.run,
+          mode,
+          cases: cases.length,
+          skipped: cases.filter(test => test.status === 'skipped').length,
+          documents,
+          requests: { ...requests },
+          elapsedMs: Date.now() - started,
+          summedAttemptMs: cases
+            .flatMap(test => test.results)
+            .reduce((sum, result) => sum + result.duration, 0),
+        });
+        continue;
+      }
       const results = specs(report.suites).flatMap(spec =>
         spec.tests.flatMap(test => test.results),
       );
@@ -247,6 +293,10 @@ async function main() {
       if (mode === 'policy')
         assert.equal(requests['/policies/privacy-policy'], 1, 'Public policy response reused');
       console.log(`${mode}: ${JSON.stringify(requests)}`);
+    }
+    if (comparison) {
+      fs.writeFileSync(path.join(output, 'comparison.json'), JSON.stringify(measurements, null, 2));
+      console.log('Batch 4 fixture comparison:', JSON.stringify(measurements));
     }
   } finally {
     await new Promise(resolve => server.close(resolve));

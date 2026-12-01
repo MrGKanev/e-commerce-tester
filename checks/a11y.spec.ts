@@ -5,22 +5,54 @@ import { auditOverlay, auditVariantPicker } from '../tests/a11y-dynamic';
 import { A11Y_CHECKS, auditA11yExtras, type A11yCheck } from '../tests/a11y-extras';
 import AxeBuilder from '@axe-core/playwright';
 import { HOMEPAGE_AXE_GROUPS, homepageAxeGroups } from '../tests/homepage-axe';
+import { createRequire } from 'node:module';
 
 const tailwind = fs.readFileSync(path.resolve(__dirname, '../web/tailwind.css'), 'utf8');
 
 test('shared homepage axe rules retain separate scan findings and exclusions', async ({ page }) => {
+  test.setTimeout(60000);
   await page.setContent(`<!doctype html><html lang="en"><head><title>Fixture</title><style>${tailwind}</style></head><body class="bg-white">
     <main><h1>Store</h1><h3>Skipped heading level</h3><img src="data:," id="missing-alt">
     <p class="text-[#999999]">Low contrast text</p>
     <button id="missing-name"></button><div id="chat"><button id="excluded"></button></div></main>
     </body></html>`);
   const excludes = ['[id*="chat"]', 'iframe'];
+  const excludeSelectors = (builder: AxeBuilder) => {
+    for (const selector of excludes) builder = builder.exclude(selector);
+    return builder;
+  };
+  // Compare a candidate union to both existing scans on the same unchanged page.
+  // withRules and withTags overwrite one another, so derive the union from axe's
+  // own rule metadata instead of chaining those methods.
+  const axe = createRequire(require.resolve('@axe-core/playwright'))('axe-core') as {
+    getRules: () => { ruleId: string; tags: string[] }[];
+  };
+  const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+  const wcagIds = axe
+    .getRules()
+    .filter(rule => rule.tags.some(tag => tags.includes(tag)))
+    .map(rule => rule.ruleId);
+  const targetedIds = Object.values(HOMEPAGE_AXE_GROUPS).flat() as readonly string[];
+  const wcag = await excludeSelectors(new AxeBuilder({ page }).withTags(tags)).analyze();
+  const union = await excludeSelectors(
+    new AxeBuilder({ page }).withRules([...new Set([...wcagIds, ...targetedIds])]),
+  ).analyze();
+  const normalize = (violations: typeof wcag.violations) =>
+    violations
+      .map(({ id, impact, nodes }) => ({
+        id,
+        impact,
+        nodes: nodes.map(({ target }) => target),
+      }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  expect(normalize(union.violations.filter(item => wcagIds.includes(item.id)))).toEqual(
+    normalize(wcag.violations),
+  );
   const shared = homepageAxeGroups(page, excludes);
   for (const group of Object.keys(HOMEPAGE_AXE_GROUPS) as Array<keyof typeof HOMEPAGE_AXE_GROUPS>) {
-    const separate = await new AxeBuilder({ page })
-      .withRules([...HOMEPAGE_AXE_GROUPS[group]])
-      .exclude(excludes)
-      .analyze();
+    const separate = await excludeSelectors(
+      new AxeBuilder({ page }).withRules([...HOMEPAGE_AXE_GROUPS[group]]),
+    ).analyze();
     const findings = await shared(group);
     const normalized = (violations: typeof findings) =>
       violations.map(({ id, impact, nodes }) => ({
@@ -29,14 +61,35 @@ test('shared homepage axe rules retain separate scan findings and exclusions', a
         nodes: nodes.map(({ target }) => target),
       }));
     expect(normalized(findings), group).toEqual(normalized(separate.violations));
+    expect(
+      normalize(
+        union.violations.filter(item =>
+          (HOMEPAGE_AXE_GROUPS[group] as readonly string[]).includes(item.id),
+        ),
+      ),
+      group,
+    ).toEqual(normalize(separate.violations));
     if (group === 'images') expect(findings.map(item => item.id)).toContain('image-alt');
     if (group === 'names') {
       expect(findings.map(item => item.id)).toContain('button-name');
-      expect(JSON.stringify(findings)).not.toContain('id="excluded"');
+      expect(findings.flatMap(item => item.nodes.flatMap(node => node.target))).not.toContain(
+        '#excluded',
+      );
     }
     if (group === 'headings') expect(findings.map(item => item.id)).toContain('heading-order');
     if (group === 'contrast') expect(findings.map(item => item.id)).toContain('color-contrast');
   }
+  // A later observation of a changed document is not equivalent to a cached scan.
+  await page.locator('#missing-name').evaluate(button => button.setAttribute('aria-label', 'Buy'));
+  const later = await excludeSelectors(
+    new AxeBuilder({ page }).withRules([...HOMEPAGE_AXE_GROUPS.names]),
+  ).analyze();
+  const missingButton = (violations: typeof later.violations) =>
+    violations.some(item =>
+      item.nodes.some(node => node.target.some(target => target === '#missing-name')),
+    );
+  expect(missingButton(await shared('names'))).toBe(true);
+  expect(missingButton(later.violations)).toBe(false);
 });
 
 const good = `<!doctype html><html lang="bg"><head><title>Добра страница</title>
@@ -55,6 +108,69 @@ const bad = `<!doctype html><html lang="en"><head><title>Bad</title>
 <nav><a href="/a">Home</a></nav><nav><a href="/b">Shop</a></nav>
 <div><a href="/p">Read more</a><a href="/q" tabindex="3">Details</a>
 <button aria-label="Buy now">Add</button></div></body></html>`;
+
+test('candidate WCAG and targeted union matches independent scans on stable pages', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const axe = createRequire(require.resolve('@axe-core/playwright'))('axe-core') as {
+    getRules: () => { ruleId: string; tags: string[] }[];
+  };
+  const tags = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+  const wcagIds = axe
+    .getRules()
+    .filter(rule => rule.tags.some(tag => tags.includes(tag)))
+    .map(rule => rule.ruleId);
+  const groups = Object.values(HOMEPAGE_AXE_GROUPS);
+  const allIds = [...new Set([...wcagIds, ...groups.flat()])];
+  const normalize = (violations: Awaited<ReturnType<AxeBuilder['analyze']>>['violations']) =>
+    violations
+      .map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.map(({ target }) => target) }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+  for (const [label, html] of [
+    ['good', good],
+    ['bad', bad],
+  ] as const) {
+    await page.setContent(html);
+    const separateStart = Date.now();
+    const wcag = await new AxeBuilder({ page }).withTags(tags).analyze();
+    const targeted = await new AxeBuilder({ page }).withRules(groups.flat()).analyze();
+    const separateMs = Date.now() - separateStart;
+    const unionStart = Date.now();
+    const union = await new AxeBuilder({ page }).withRules(allIds).analyze();
+    const unionMs = Date.now() - unionStart;
+    expect(normalize(union.violations.filter(item => wcagIds.includes(item.id))), label).toEqual(
+      normalize(wcag.violations),
+    );
+    for (const rules of groups) {
+      const selected = (items: typeof union.violations) =>
+        normalize(items.filter(item => (rules as readonly string[]).includes(item.id)));
+      expect(selected(union.violations), label).toEqual(selected(targeted.violations));
+    }
+    console.log(`axe fixture ${label}: separate ${separateMs}ms; union ${unionMs}ms`);
+  }
+});
+
+test('targeted scans retry each group independently after a shared inspector failure', async ({
+  page,
+}) => {
+  await page.setContent(bad);
+  const original = AxeBuilder.prototype.analyze;
+  let calls = 0;
+  AxeBuilder.prototype.analyze = function (...args) {
+    calls++;
+    if (calls === 1) return Promise.reject(new Error('owned shared scan failure'));
+    return original.apply(this, args);
+  };
+  try {
+    const shared = homepageAxeGroups(page, []);
+    await shared('images');
+    await shared('names');
+    expect(calls).toBe(3);
+  } finally {
+    AxeBuilder.prototype.analyze = original;
+  }
+});
 
 test('good page has no extra accessibility problems; bad page trips every static check', async ({
   page,

@@ -156,6 +156,7 @@ export async function inspectMenuNavigation(page: Page) {
     if (!(await trigger.evaluate(button => button.closest('[role="menu"],[focusgroup~="menu"]'))))
       roots.push(trigger);
   const originalFocus = await page.evaluateHandle(() => document.activeElement);
+  let lostFocusOwnership = false;
   for (const trigger of roots.slice(0, 5)) {
     let menu: MenuHandle | null = null,
       child: MenuHandle | null = null,
@@ -220,9 +221,41 @@ export async function inspectMenuNavigation(page: Page) {
         // eslint-disable-next-line playwright/no-wait-for-timeout -- Bounded author-handler/transition observation; async work is not certified.
         await page.waitForTimeout(200);
       };
+      const focusRetained = async (target: MenuHandle) => {
+        const watch = await target.evaluateHandle(button => {
+          let armed = false;
+          let lost = false;
+          const observe = (event: FocusEvent) => {
+            if (!armed && event.type === 'focusin' && event.target === button) {
+              armed = true;
+              return;
+            }
+            if (armed && (event.type === 'focusout' || event.target !== button)) lost = true;
+          };
+          document.addEventListener('focusin', observe, true);
+          document.addEventListener('focusout', observe, true);
+          button.focus();
+          if (document.activeElement !== button) lost = true;
+          armed = true;
+          return {
+            finish: () => {
+              document.removeEventListener('focusin', observe, true);
+              document.removeEventListener('focusout', observe, true);
+              return !lost && document.activeElement === button;
+            },
+          };
+        });
+        try {
+          await settle();
+          return await watch.evaluate(owner => owner.finish());
+        } finally {
+          await watch.evaluate(owner => owner.finish()).catch(() => false);
+          await watch.dispose();
+        }
+      };
       const enter = async () => {
         await stable();
-        await trigger.focus();
+        if (!(await focusRetained(trigger))) throw new Error('trigger-focus-stolen');
         await stable();
         if (!(await menuState(trigger, menu!)).triggerFocused)
           throw new Error('trigger-focus-stolen');
@@ -235,6 +268,7 @@ export async function inspectMenuNavigation(page: Page) {
       const entered = await enter();
       if (entered.unsupportedFocus) throw new Error('unsupported-focus-surface');
       if (entered.transitioning) throw new Error('menu-transition-running');
+      if (!entered.systemFocus) throw new Error('focus-left-menu-system');
       if (!entered.visible || !entered.focusInside) {
         warn(
           'menu-keyboard-entry',
@@ -339,7 +373,7 @@ export async function inspectMenuNavigation(page: Page) {
               const prepared = await menuState(nested, child);
               if (!prepared.connected || !prepared.associationStable || !prepared.safe)
                 throw new Error('submenu-trigger-changed');
-              await nested.focus();
+              if (!(await focusRetained(nested))) throw new Error('submenu-focus-changed');
               const focused = await menuState(nested, child);
               if (
                 !focused.triggerFocused ||
@@ -489,6 +523,7 @@ export async function inspectMenuNavigation(page: Page) {
       });
       if (!requests) findings.push(...pending);
     } catch {
+      lostFocusOwnership = true;
       observations.push({
         status: 'unverified',
         reason: 'retained-menu-focus-or-local-state-changed',
@@ -496,7 +531,7 @@ export async function inspectMenuNavigation(page: Page) {
       });
     } finally {
       // Best effort keyboard cleanup only inside the retained, still-associated hierarchy.
-      if (started && menu) {
+      if (started && menu && !lostFocusOwnership) {
         try {
           for (let attempt = 0; attempt < 2; attempt++) {
             const state = await menuState(trigger, menu);
@@ -521,13 +556,16 @@ export async function inspectMenuNavigation(page: Page) {
       await child?.dispose();
       await menu?.dispose();
     }
+    if (lostFocusOwnership) break;
   }
-  try {
-    await originalFocus.evaluate(node => {
-      if (node instanceof HTMLElement && node.isConnected) node.focus();
-    });
-  } catch {
-    /* The original owner may have been removed. */
+  if (!lostFocusOwnership) {
+    try {
+      await originalFocus.evaluate(node => {
+        if (node instanceof HTMLElement && node.isConnected) node.focus();
+      });
+    } catch {
+      /* The original owner may have been removed. */
+    }
   }
   await originalFocus.dispose();
   return {

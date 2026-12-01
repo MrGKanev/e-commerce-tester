@@ -19,6 +19,11 @@ const THIRD_PARTY_EXCLUDES = [
   'iframe',
 ];
 
+function excludeThirdParty(builder: AxeBuilder): AxeBuilder {
+  for (const selector of THIRD_PARTY_EXCLUDES) builder = builder.exclude(selector);
+  return builder;
+}
+
 type Violation = {
   id: string;
   impact: string | null;
@@ -38,10 +43,9 @@ test.describe('11 · Accessibility (axe)', { tag: ['@full'] }, () => {
     await goto(page);
     const targeted = homepageAxeGroups(page, THIRD_PARTY_EXCLUDES);
     await pageCheck('homepage — axe violation count stays within threshold', async () => {
-      const results = await new AxeBuilder({ page })
-        .withTags(WCAG_TAGS)
-        .exclude(THIRD_PARTY_EXCLUDES)
-        .analyze();
+      const results = await excludeThirdParty(
+        new AxeBuilder({ page }).withTags(WCAG_TAGS),
+      ).analyze();
 
       // Log all violations for transparency even when passing
       if (results.violations.length > 0) {
@@ -111,10 +115,9 @@ test.describe('11 · Accessibility (axe)', { tag: ['@full'] }, () => {
   test('collections page — product cards have accessible names', async ({ page }) => {
     await page.goto(`${BASE}/collections`, { waitUntil: 'domcontentloaded' });
 
-    const results = await new AxeBuilder({ page })
-      .withRules(['link-name', 'image-alt'])
-      .exclude(THIRD_PARTY_EXCLUDES)
-      .analyze();
+    const results = await excludeThirdParty(
+      new AxeBuilder({ page }).withRules(['link-name', 'image-alt']),
+    ).analyze();
 
     expect(
       results.violations.length,
@@ -131,10 +134,9 @@ test.describe('11 · Accessibility (axe)', { tag: ['@full'] }, () => {
   test('product page — form controls are properly labelled', async ({ page }) => {
     await page.goto(KNOWN_PRODUCT, { waitUntil: 'domcontentloaded' });
 
-    const results = await new AxeBuilder({ page })
-      .withRules(['label', 'select-name'])
-      .exclude(THIRD_PARTY_EXCLUDES)
-      .analyze();
+    const results = await excludeThirdParty(
+      new AxeBuilder({ page }).withRules(['label', 'select-name']),
+    ).analyze();
 
     expect(
       results.violations.length,
