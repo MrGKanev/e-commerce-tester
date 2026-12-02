@@ -415,13 +415,13 @@ test('a script requested inside the window with no response cannot be approved',
 }) => {
   await fixture(
     page,
-    '<script>setTimeout(()=>{const script=document.createElement("script");script.src="/unfinished.js";document.head.append(script);},10);</script>',
+    '<script>const pendingScript=document.createElement("script");pendingScript.src="/unfinished.js";document.head.append(pendingScript);</script>',
   );
   await page.context().route('**/unfinished.js', () => {
     /* Owned intentionally unfinished response. */
   });
   const report = await observe(page);
-  expect(report.status).toBe('unverified');
+  expect(report.status, JSON.stringify(report.stages[0].coverage)).toBe('unverified');
   expect(report.stages[0].coverage.incomplete).toContain('script-response-pending');
   expect(() =>
     approve(report, undefined, { reviewed: true, reason: 'Owned local fixture review' }),

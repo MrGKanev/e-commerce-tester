@@ -9,7 +9,6 @@ import { addProductToCart, optionalVisible, waitForContent, BASE } from './helpe
  */
 import { test, expect, type Page } from './fixtures';
 
-
 // ── Selectors ─────────────────────────────────────────────────────────────────
 
 const DISCOUNT_INPUT_SEL = [
@@ -67,8 +66,10 @@ async function submitDiscount(page: Page, field: import('@playwright/test').Loca
   const [response] = await Promise.all([
     page.waitForResponse(response => {
       const url = new URL(response.url());
-      return url.origin === new URL(BASE).origin &&
-        (response.request().isNavigationRequest() || /cart|discount|coupon/.test(url.pathname));
+      return (
+        url.origin === new URL(BASE).origin &&
+        (response.request().isNavigationRequest() || /cart|discount|coupon/.test(url.pathname))
+      );
     }),
     (await applyBtn.count()) > 0 ? applyBtn.click() : field.press('Enter'),
   ]);
@@ -78,8 +79,7 @@ async function submitDiscount(page: Page, field: import('@playwright/test').Loca
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('25 · Discount codes & promotions', { tag: ["@full"] }, () => {
-
+test.describe('25 · Discount codes & promotions', { tag: ['@full'] }, () => {
   // ── Field presence ─────────────────────────────────────────────────────────
 
   test('cart page has a discount code input field', async ({ page }) => {
@@ -150,7 +150,9 @@ test.describe('25 · Discount codes & promotions', { tag: ["@full"] }, () => {
       const applyBtn = page.locator(DISCOUNT_APPLY_BTN_SEL).first();
       if (await applyBtn.isVisible()) await applyBtn.click();
       else await field.press('Enter');
-      await expect.poll(() => field.evaluate((element: HTMLInputElement) => !element.validity.valid)).toBe(true);
+      await expect
+        .poll(() => field.evaluate((element: HTMLInputElement) => !element.validity.valid))
+        .toBe(true);
     } else {
       await submitDiscount(page, field);
     }
@@ -158,7 +160,9 @@ test.describe('25 · Discount codes & promotions', { tag: ["@full"] }, () => {
     await expect(field).toBeVisible();
 
     const critical = jsErrors.filter(e => !e.includes('ResizeObserver'));
-    expect(critical, `JS errors after empty discount submit:\n${critical.join('\n')}`).toHaveLength(0);
+    expect(critical, `JS errors after empty discount submit:\n${critical.join('\n')}`).toHaveLength(
+      0,
+    );
     expect(page.url()).toMatch(/cart/);
   });
 
@@ -184,10 +188,20 @@ test.describe('25 · Discount codes & promotions', { tag: ["@full"] }, () => {
     await field.fill(code);
     await submitDiscount(page, field);
 
-    await expect.poll(async () => {
-      const line = page.locator('.cart__discount, [data-discount], .discount-savings, .cart-discount').first();
-      return await line.isVisible() || (await page.locator(CART_TOTAL_SEL).first().textContent())?.trim() !== totalBefore;
-    }, { message: 'Valid discount produced neither a discount line nor a changed total' }).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const line = page
+            .locator('.cart__discount, [data-discount], .discount-savings, .cart-discount')
+            .first();
+          return (
+            (await line.isVisible()) ||
+            (await page.locator(CART_TOTAL_SEL).first().textContent())?.trim() !== totalBefore
+          );
+        },
+        { message: 'Valid discount produced neither a discount line nor a changed total' },
+      )
+      .toBe(true);
 
     const discountLineSel = '.cart__discount, [data-discount], .discount-savings, .cart-discount';
     const hasDiscountLine = (await page.locator(discountLineSel).count()) > 0;
@@ -197,7 +211,9 @@ test.describe('25 · Discount codes & promotions', { tag: ["@full"] }, () => {
     } else {
       const totalAfter = (await page.locator(CART_TOTAL_SEL).first().textContent())?.trim();
       if (totalBefore && totalAfter) {
-        expect(totalAfter, 'Total unchanged after applying a valid discount code').not.toBe(totalBefore);
+        expect(totalAfter, 'Total unchanged after applying a valid discount code').not.toBe(
+          totalBefore,
+        );
       }
     }
   });
@@ -206,7 +222,9 @@ test.describe('25 · Discount codes & promotions', { tag: ["@full"] }, () => {
 
   test('checkout URL with ?discount= parameter responds without server error', async ({ page }) => {
     const code = process.env.DISCOUNT_CODE ?? 'PLACEHOLDER';
-    const resp = await page.goto(`${BASE}/checkout?discount=${code}`, { waitUntil: 'domcontentloaded' });
+    const resp = await page.goto(`${BASE}/checkout?discount=${code}`, {
+      waitUntil: 'domcontentloaded',
+    });
     const status = resp?.status() ?? 0;
     expect(status, `Checkout with ?discount= returned HTTP ${status}`).toBeLessThan(500);
   });

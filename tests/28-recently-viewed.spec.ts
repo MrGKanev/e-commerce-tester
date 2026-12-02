@@ -1,5 +1,13 @@
 import { errors } from '@playwright/test';
-import { optionalVisible, waitForContent, waitForImages, BASE, KNOWN_PRODUCTS, fetchProductHandles, goto } from './helpers';
+import {
+  optionalVisible,
+  waitForContent,
+  waitForImages,
+  BASE,
+  KNOWN_PRODUCTS,
+  fetchProductHandles,
+  goto,
+} from './helpers';
 /**
  * 28 · Recently viewed products
  *
@@ -10,7 +18,6 @@ import { optionalVisible, waitForContent, waitForImages, BASE, KNOWN_PRODUCTS, f
  * All tests soft-skip when the feature is absent — it's an optional theme widget.
  */
 import { test, expect } from './fixtures';
-
 
 // ── Selectors ─────────────────────────────────────────────────────────────────
 
@@ -39,9 +46,15 @@ const RV_STORAGE_KEYS = [
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /** Returns the value of the first matching localStorage key (or null) */
-async function getRecentlyViewedStorage(page: import('@playwright/test').Page): Promise<string | null> {
+async function getRecentlyViewedStorage(
+  page: import('@playwright/test').Page,
+): Promise<string | null> {
   try {
-    await page.waitForFunction(keys => keys.some(key => !!localStorage.getItem(key)), RV_STORAGE_KEYS, { timeout: 3000 });
+    await page.waitForFunction(
+      keys => keys.some(key => !!localStorage.getItem(key)),
+      RV_STORAGE_KEYS,
+      { timeout: 3000 },
+    );
   } catch (error) {
     if (!(error instanceof errors.TimeoutError) || page.isClosed()) throw error;
     return null;
@@ -63,8 +76,7 @@ async function visitProduct(page: import('@playwright/test').Page, url: string):
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-test.describe('28 · Recently viewed products', { tag: ["@full"] }, () => {
-
+test.describe('28 · Recently viewed products', { tag: ['@full'] }, () => {
   // ── localStorage tracking ─────────────────────────────────────────────────
 
   test('visiting a product page writes to recently-viewed localStorage', async ({ page }) => {
@@ -122,7 +134,9 @@ test.describe('28 · Recently viewed products', { tag: ["@full"] }, () => {
 
   // ── Widget visibility ──────────────────────────────────────────────────────
 
-  test('recently viewed widget appears on the homepage after visiting a product', async ({ page }) => {
+  test('recently viewed widget appears on the homepage after visiting a product', async ({
+    page,
+  }) => {
     // Visit a product first to seed the history
     await visitProduct(page, KNOWN_PRODUCTS[0].url);
 
@@ -138,7 +152,9 @@ test.describe('28 · Recently viewed products', { tag: ["@full"] }, () => {
     await expect(widget).toBeVisible();
   });
 
-  test('recently viewed widget appears on a product page after history is built', async ({ page }) => {
+  test('recently viewed widget appears on a product page after history is built', async ({
+    page,
+  }) => {
     const products = await fetchProductHandles(3);
     if (products.length < 2) {
       test.skip(true, 'Not enough products');
@@ -196,9 +212,8 @@ test.describe('28 · Recently viewed products', { tag: ["@full"] }, () => {
     }
 
     await waitForImages(page);
-    const broken = await page.$$eval(
-      `${RECENTLY_VIEWED_SEL.split(', ')[0]} img`,
-      imgs => (imgs as HTMLImageElement[])
+    const broken = await page.$$eval(`${RECENTLY_VIEWED_SEL.split(', ')[0]} img`, imgs =>
+      (imgs as HTMLImageElement[])
         .filter(img => img.complete && img.naturalWidth === 0)
         .map(img => img.src || '(no src)'),
     );
@@ -216,9 +231,10 @@ test.describe('28 · Recently viewed products', { tag: ["@full"] }, () => {
       return;
     }
 
-    const hrefs = await widget.locator('a[href*="/products/"]').all().then(els =>
-      Promise.all(els.map(el => el.getAttribute('href'))),
-    );
+    const hrefs = await widget
+      .locator('a[href*="/products/"]')
+      .all()
+      .then(els => Promise.all(els.map(el => el.getAttribute('href'))));
 
     if (hrefs.length === 0) {
       test.skip(true, 'No product links in widget');
@@ -251,7 +267,9 @@ test.describe('28 · Recently viewed products', { tag: ["@full"] }, () => {
 
   // ── Cart page ─────────────────────────────────────────────────────────────
 
-  test('recently viewed widget on cart page renders without errors (if present)', async ({ page }) => {
+  test('recently viewed widget on cart page renders without errors (if present)', async ({
+    page,
+  }) => {
     const jsErrors: string[] = [];
     page.on('pageerror', e => jsErrors.push(e.message));
 

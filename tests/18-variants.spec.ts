@@ -11,7 +11,6 @@ import { waitForImages, KNOWN_PRODUCTS, PRICE_SEL } from './helpers';
  */
 import { test, expect } from './fixtures';
 
-
 const VARIANT_RADIO_SEL = [
   '[name^="options["] input[type="radio"]',
   'variant-radios input[type="radio"]',
@@ -31,26 +30,37 @@ const PRODUCT_IMG_SEL = [
   'img[src*="products"]',
 ].join(', ');
 
-async function chooseVariant(page: import('@playwright/test').Page, action: () => Promise<unknown>) {
-  const variant = page.locator('form[action*="/cart/add"] input[name="id"], form[action*="/cart/add"] select[name="id"]').first();
-  const readVariant = async () => (await variant.count()) > 0 ? variant.inputValue() : new URL(page.url()).searchParams.get('variant');
+async function chooseVariant(
+  page: import('@playwright/test').Page,
+  action: () => Promise<unknown>,
+) {
+  const variant = page
+    .locator(
+      'form[action*="/cart/add"] input[name="id"], form[action*="/cart/add"] select[name="id"]',
+    )
+    .first();
+  const readVariant = async () =>
+    (await variant.count()) > 0
+      ? variant.inputValue()
+      : new URL(page.url()).searchParams.get('variant');
   const before = await readVariant();
   await measureInteraction(page, 'variant selection', async () => {
-  await action();
-  await expect.poll(readVariant, { message: 'Selected variant did not update' }).not.toBe(before);
+    await action();
+    await expect.poll(readVariant, { message: 'Selected variant did not update' }).not.toBe(before);
   });
 }
 
 for (const product of KNOWN_PRODUCTS) {
-  test.describe(`18 · Variants — ${product.handle}`, { tag: ["@full"] }, () => {
-
+  test.describe(`18 · Variants — ${product.handle}`, { tag: ['@full'] }, () => {
     test.beforeEach(async ({ page }) => {
       await page.goto(product.url, { waitUntil: 'domcontentloaded' });
     });
 
     // ── Variant selector presence ─────────────────────────────────────────
 
-    test('variant selector exists (or single-variant product skips gracefully)', async ({ page }) => {
+    test('variant selector exists (or single-variant product skips gracefully)', async ({
+      page,
+    }) => {
       const radios = page.locator(VARIANT_RADIO_SEL);
       const selects = page.locator(VARIANT_SELECT_SEL);
       const total = (await radios.count()) + (await selects.count());
@@ -70,10 +80,13 @@ for (const product of KNOWN_PRODUCTS) {
       }
 
       const soldOutVariants = await page.evaluate(() => {
-        const inputs = Array.from(document.querySelectorAll<HTMLInputElement>(
-          '[name^="options["] input[type="radio"], variant-radios input[type="radio"]',
-        ));
-        return inputs.filter(i => i.disabled || i.getAttribute('data-available') === 'false').length;
+        const inputs = Array.from(
+          document.querySelectorAll<HTMLInputElement>(
+            '[name^="options["] input[type="radio"], variant-radios input[type="radio"]',
+          ),
+        );
+        return inputs.filter(i => i.disabled || i.getAttribute('data-available') === 'false')
+          .length;
       });
 
       if (soldOutVariants === 0) {
@@ -83,9 +96,11 @@ for (const product of KNOWN_PRODUCTS) {
 
       // Each disabled variant should have some visual treatment
       const hasVisualIndicator = await page.evaluate(() => {
-        const disabled = Array.from(document.querySelectorAll<HTMLInputElement>(
-          '[name^="options["] input[type="radio"]:disabled',
-        ));
+        const disabled = Array.from(
+          document.querySelectorAll<HTMLInputElement>(
+            '[name^="options["] input[type="radio"]:disabled',
+          ),
+        );
         return disabled.every(input => {
           const label = document.querySelector(`label[for="${input.id}"]`);
           if (!label) return false;
@@ -162,7 +177,9 @@ for (const product of KNOWN_PRODUCTS) {
 
     // ── Image swap on variant change ──────────────────────────────────────
 
-    test('product image src changes when switching to a variant with a different image', async ({ page }) => {
+    test('product image src changes when switching to a variant with a different image', async ({
+      page,
+    }) => {
       const radios = page.locator(VARIANT_RADIO_SEL);
       if ((await radios.count()) < 2) {
         test.skip(true, 'Not enough variants to test image swap');
@@ -204,9 +221,9 @@ for (const product of KNOWN_PRODUCTS) {
 
       // tabIndex should not be -1 (which would hide from keyboard navigation)
       const allFocusable = await page.evaluate(() => {
-        const inputs = Array.from(document.querySelectorAll<HTMLInputElement>(
-          '[name^="options["] input[type="radio"]',
-        ));
+        const inputs = Array.from(
+          document.querySelectorAll<HTMLInputElement>('[name^="options["] input[type="radio"]'),
+        );
         // At least one in each radio group should be keyboard-reachable
         const groups = new Map<string, HTMLInputElement[]>();
         for (const input of inputs) {
@@ -214,12 +231,13 @@ for (const product of KNOWN_PRODUCTS) {
           group.push(input);
           groups.set(input.name, group);
         }
-        return Array.from(groups.values()).every(group =>
-          group.some(i => i.tabIndex >= 0),
-        );
+        return Array.from(groups.values()).every(group => group.some(i => i.tabIndex >= 0));
       });
 
-      expect(allFocusable, 'No variant radio in a group is keyboard-reachable (all tabIndex=-1)').toBe(true);
+      expect(
+        allFocusable,
+        'No variant radio in a group is keyboard-reachable (all tabIndex=-1)',
+      ).toBe(true);
     });
 
     // ── Select-based variants ─────────────────────────────────────────────
@@ -244,7 +262,9 @@ for (const product of KNOWN_PRODUCTS) {
 
       await chooseVariant(page, async () => {
         await select.focus();
-        const direction = await select.evaluate((element: HTMLSelectElement) => element.selectedIndex < element.options.length - 1 ? 'ArrowDown' : 'ArrowUp');
+        const direction = await select.evaluate((element: HTMLSelectElement) =>
+          element.selectedIndex < element.options.length - 1 ? 'ArrowDown' : 'ArrowUp',
+        );
         await select.press(direction);
         await select.press('Enter');
       });

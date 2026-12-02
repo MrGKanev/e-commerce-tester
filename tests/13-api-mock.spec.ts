@@ -17,11 +17,9 @@ import { BASE, SEARCH_TERM, KNOWN_PRODUCT, KNOWN_PRODUCTS, ADD_TO_CART_SEL, goto
  */
 import { test, expect } from './fixtures';
 
-
 // ─── Cart API mocks ───────────────────────────────────────────────────────────
 
-test.describe('13 · API Mocks — Cart', { tag: ["@full"] }, () => {
-
+test.describe('13 · API Mocks — Cart', { tag: ['@full'] }, () => {
   test('store does not crash when cart/add.js returns 422 (out of stock)', async ({ page }) => {
     const jsErrors: string[] = [];
     page.on('pageerror', err => jsErrors.push(err.message));
@@ -46,7 +44,10 @@ test.describe('13 · API Mocks — Cart', { tag: ["@full"] }, () => {
 
     await expect(addBtn).toBeVisible();
     test.skip(await addBtn.isDisabled(), 'Configured product is sold out');
-    await Promise.all([page.waitForResponse(r => /\/cart(\/add)?\.js/.test(r.url())), addBtn.click()]);
+    await Promise.all([
+      page.waitForResponse(r => /\/cart(\/add)?\.js/.test(r.url())),
+      addBtn.click(),
+    ]);
     await expect(addBtn).toBeEnabled();
 
     // Page should still be functional — no JS crash
@@ -72,7 +73,10 @@ test.describe('13 · API Mocks — Cart', { tag: ["@full"] }, () => {
 
     await expect(addBtn).toBeVisible();
     test.skip(await addBtn.isDisabled(), 'Configured product is sold out');
-    await Promise.all([page.waitForResponse(r => /\/cart(\/add)?\.js/.test(r.url())), addBtn.click()]);
+    await Promise.all([
+      page.waitForResponse(r => /\/cart(\/add)?\.js/.test(r.url())),
+      addBtn.click(),
+    ]);
     await expect(addBtn).toBeEnabled();
 
     expect(jsErrors, `JS errors after 500: ${jsErrors.join(' | ')}`).toHaveLength(0);
@@ -124,7 +128,9 @@ test.describe('13 · API Mocks — Cart', { tag: ["@full"] }, () => {
     await expect(addBtn).toBeVisible();
     test.skip(await addBtn.isDisabled(), 'Configured product is sold out');
     await Promise.all([
-      page.waitForEvent('requestfailed', { predicate: request => /\/cart\/add\.js/.test(request.url()) }),
+      page.waitForEvent('requestfailed', {
+        predicate: request => /\/cart\/add\.js/.test(request.url()),
+      }),
       addBtn.click(),
     ]);
     await expect(addBtn).toBeEnabled();
@@ -137,8 +143,7 @@ test.describe('13 · API Mocks — Cart', { tag: ["@full"] }, () => {
 
 // ─── Search API mocks ─────────────────────────────────────────────────────────
 
-test.describe('13 · API Mocks — Search', { tag: ["@full"] }, () => {
-
+test.describe('13 · API Mocks — Search', { tag: ['@full'] }, () => {
   test('predictive search renders correctly when suggest API returns empty', async ({ page }) => {
     const jsErrors: string[] = [];
     page.on('pageerror', err => jsErrors.push(err.message));
@@ -159,12 +164,17 @@ test.describe('13 · API Mocks — Search', { tag: ["@full"] }, () => {
     await goto(page);
 
     // Open search
-    const searchToggle = page.locator(
-      'button[aria-label*="Search"], button[aria-label*="Търси"], .header__icon--search button',
-    ).first();
+    const searchToggle = page
+      .locator(
+        'button[aria-label*="Search"], button[aria-label*="Търси"], .header__icon--search button',
+      )
+      .first();
     if ((await searchToggle.count()) > 0) {
       await searchToggle.click();
-      await page.locator('input[type="search"], input[name="q"]').first().waitFor({ state: 'visible', timeout: 2000 });
+      await page
+        .locator('input[type="search"], input[name="q"]')
+        .first()
+        .waitFor({ state: 'visible', timeout: 2000 });
     }
 
     const searchInput = page.locator('input[type="search"], input[name="q"]').first();
@@ -173,7 +183,12 @@ test.describe('13 · API Mocks — Search', { tag: ["@full"] }, () => {
       return;
     }
 
-    if ((await page.locator('predictive-search, [id*="predictive"], [class*="predictive"]').count()) === 0) test.skip(true, 'No predictive search component');
+    if (
+      (await page
+        .locator('predictive-search, [id*="predictive"], [class*="predictive"]')
+        .count()) === 0
+    )
+      test.skip(true, 'No predictive search component');
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/search/suggest')),
       searchInput.pressSequentially(SEARCH_TERM, { delay: 60 }),
@@ -192,12 +207,17 @@ test.describe('13 · API Mocks — Search', { tag: ["@full"] }, () => {
 
     await goto(page);
 
-    const searchToggle = page.locator(
-      'button[aria-label*="Search"], button[aria-label*="Търси"], .header__icon--search button',
-    ).first();
+    const searchToggle = page
+      .locator(
+        'button[aria-label*="Search"], button[aria-label*="Търси"], .header__icon--search button',
+      )
+      .first();
     if ((await searchToggle.count()) > 0) {
       await searchToggle.click();
-      await page.locator('input[type="search"], input[name="q"]').first().waitFor({ state: 'visible', timeout: 2000 });
+      await page
+        .locator('input[type="search"], input[name="q"]')
+        .first()
+        .waitFor({ state: 'visible', timeout: 2000 });
     }
 
     const searchInput = page.locator('input[type="search"], input[name="q"]').first();
@@ -206,7 +226,12 @@ test.describe('13 · API Mocks — Search', { tag: ["@full"] }, () => {
       return;
     }
 
-    if ((await page.locator('predictive-search, [id*="predictive"], [class*="predictive"]').count()) === 0) test.skip(true, 'No predictive search component');
+    if (
+      (await page
+        .locator('predictive-search, [id*="predictive"], [class*="predictive"]')
+        .count()) === 0
+    )
+      test.skip(true, 'No predictive search component');
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/search/suggest') && r.status() === 500),
       searchInput.pressSequentially(SEARCH_TERM, { delay: 60 }),
@@ -232,8 +257,7 @@ test.describe('13 · API Mocks — Search', { tag: ["@full"] }, () => {
 
 // ─── Product API mocks ────────────────────────────────────────────────────────
 
-test.describe('13 · API Mocks — Product', { tag: ["@full"] }, () => {
-
+test.describe('13 · API Mocks — Product', { tag: ['@full'] }, () => {
   test('product page handles malformed product JSON gracefully', async ({ page }) => {
     const jsErrors: string[] = [];
     page.on('pageerror', err => jsErrors.push(err.message));

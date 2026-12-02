@@ -107,11 +107,15 @@ export async function inspectFormPurposes(page: Page) {
     for (const control of controls.slice(0, 200)) {
       const authored = tokens(control);
       const addressHint = authored.find(token => addressPurposes.includes(token));
-      const authenticationHint = authored.find(token => ['username', 'new-password', 'current-password'].includes(token));
+      const authenticationHint = authored.find(token =>
+        ['username', 'new-password', 'current-password'].includes(token),
+      );
       const hint = authenticationHint || addressHint;
       if (!hint || !control.getAttribute('autocomplete')?.trim()) continue;
-      const sample = document.createElement(control.localName) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-      if (sample instanceof HTMLInputElement && control instanceof HTMLInputElement) sample.type = control.type;
+      const sample = document.createElement(control.localName) as
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+      if (sample instanceof HTMLInputElement && control instanceof HTMLInputElement)
+        sample.type = control.type;
       const suffix = authored.includes('webauthn') ? ' webauthn' : '';
       const calibration = authenticationHint
         ? `section-audit ${authenticationHint}${suffix}`
@@ -128,7 +132,12 @@ export async function inspectFormPurposes(page: Page) {
           'form-autocomplete-token-list',
           'forms',
           control,
-          { hint, browserRejectedTokenList: true, grammarCalibrationPassed: true, autofillBehaviorVerified: false },
+          {
+            hint,
+            browserRejectedTokenList: true,
+            grammarCalibrationPassed: true,
+            autofillBehaviorVerified: false,
+          },
           'Review the complete autocomplete token order for this field; a recognizable token alone does not establish that the browser accepts the list.',
         );
       }
@@ -231,7 +240,13 @@ export async function inspectFormPurposes(page: Page) {
       coverage: {
         addressControls,
         newPasswordControls: newPasswords.length,
-        autocompleteTokenLists: { checked: autocompleteChecked, invalid: autocompleteInvalid, unverified: autocompleteUnverified, limit: 200, truncated: controls.length > 200 },
+        autocompleteTokenLists: {
+          checked: autocompleteChecked,
+          invalid: autocompleteInvalid,
+          unverified: autocompleteUnverified,
+          limit: 200,
+          truncated: controls.length > 200,
+        },
         autofillBehaviorVerified: false,
         purposes,
       },

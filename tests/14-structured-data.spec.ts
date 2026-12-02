@@ -192,45 +192,77 @@ test.describe('14 · Structured Data & Open Graph', { tag: ['@full'] }, () => {
     ).toBe(true);
   });
 
-  test('robots.txt is accessible and reports crawler policy', { tag: ['@seo'] }, async ({ page }, testInfo) => {
-    const resp = await page.goto(`${BASE}/robots.txt`, { waitUntil: 'domcontentloaded' });
-    expect(resp?.status(), 'robots.txt should return HTTP 200').toBe(200);
+  test(
+    'robots.txt is accessible and reports crawler policy',
+    { tag: ['@seo'] },
+    async ({ page }, testInfo) => {
+      const resp = await page.goto(`${BASE}/robots.txt`, { waitUntil: 'domcontentloaded' });
+      expect(resp?.status(), 'robots.txt should return HTTP 200').toBe(200);
 
-    const body = await page.evaluate(
-      () => document.body.innerText ?? document.documentElement.innerHTML,
-    );
-    expect(
-      body.toLowerCase().includes('user-agent'),
-      'robots.txt should contain User-agent directive',
-    ).toBe(true);
+      const body = await page.evaluate(
+        () => document.body.innerText ?? document.documentElement.innerHTML,
+      );
+      expect(
+        body.toLowerCase().includes('user-agent'),
+        'robots.txt should contain User-agent directive',
+      ).toBe(true);
 
-    const type = resp?.headers()['content-type'] || '';
-    const renderedType = await page.evaluate(() => document.contentType);
-    const finalOrigin = new URL(resp!.url()).origin;
-    const usable = finalOrigin === new URL(BASE).origin && /^text\/plain(?:\s*;|\s*$)/i.test(type || renderedType) && Buffer.byteLength(body, 'utf8') <= 512_000;
-    const report = usable
-      ? inspectCrawlerPolicy(new URL('/robots.txt', BASE).href, body, pageInventory())
-      : { schemaVersion: 1, status: 'unverified', reason: 'response-origin-content-type-or-size' };
-    await testInfo.attach('ai-crawler-policy.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
-    testInfo.annotations.push({ type: 'info', description: 'AI crawler decisions describe robots.txt policy, not actual access, indexing or AI visibility; review ai-crawler-policy.json.' });
-  });
+      const type = resp?.headers()['content-type'] || '';
+      const renderedType = await page.evaluate(() => document.contentType);
+      const finalOrigin = new URL(resp!.url()).origin;
+      const usable =
+        finalOrigin === new URL(BASE).origin &&
+        /^text\/plain(?:\s*;|\s*$)/i.test(type || renderedType) &&
+        Buffer.byteLength(body, 'utf8') <= 512_000;
+      const report = usable
+        ? inspectCrawlerPolicy(new URL('/robots.txt', BASE).href, body, pageInventory())
+        : {
+            schemaVersion: 1,
+            status: 'unverified',
+            reason: 'response-origin-content-type-or-size',
+          };
+      await testInfo.attach('ai-crawler-policy.json', {
+        body: JSON.stringify(report, null, 2),
+        contentType: 'application/json',
+      });
+      testInfo.annotations.push({
+        type: 'info',
+        description:
+          'AI crawler decisions describe robots.txt policy, not actual access, indexing or AI visibility; review ai-crawler-policy.json.',
+      });
+    },
+  );
 
   test('AI discovery — optional llms.txt', { tag: ['@seo'] }, async ({ request }, testInfo) => {
     let report: ReturnType<typeof inspectLlmsText> | { status: string; reason: string };
     try {
-      const response = await request.get(new URL('/llms.txt', BASE).href, { maxRedirects: 0, timeout: 10_000 });
+      const response = await request.get(new URL('/llms.txt', BASE).href, {
+        maxRedirects: 0,
+        timeout: 10_000,
+      });
       assertNotLimited();
       const length = Number(response.headers()['content-length']);
-      report = response.status() !== 200
-        ? inspectLlmsText(response.status(), response.headers()['content-type'] || '', '')
-        : length > 512_000
-        ? { status: 'unverified', reason: 'size-limit' }
-        : inspectLlmsText(response.status(), response.headers()['content-type'] || '', await response.text());
+      report =
+        response.status() !== 200
+          ? inspectLlmsText(response.status(), response.headers()['content-type'] || '', '')
+          : length > 512_000
+            ? { status: 'unverified', reason: 'size-limit' }
+            : inspectLlmsText(
+                response.status(),
+                response.headers()['content-type'] || '',
+                await response.text(),
+              );
     } catch {
       assertNotLimited();
       report = { status: 'unverified', reason: 'request-failed' };
     }
-    await testInfo.attach('llms-txt.json', { body: JSON.stringify(report, null, 2), contentType: 'application/json' });
-    testInfo.annotations.push({ type: ['html-response', 'non-text-response'].includes(report.status) ? 'warning' : 'info', description: `Optional llms.txt: ${report.status}. It is not required for Google Search or AI features.` });
+    await testInfo.attach('llms-txt.json', {
+      body: JSON.stringify(report, null, 2),
+      contentType: 'application/json',
+    });
+    testInfo.annotations.push({
+      type: ['html-response', 'non-text-response'].includes(report.status) ? 'warning' : 'info',
+      description: `Optional llms.txt: ${report.status}. It is not required for Google Search or AI features.`,
+    });
   });
 });
