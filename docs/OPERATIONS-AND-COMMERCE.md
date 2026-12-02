@@ -55,11 +55,11 @@ Use **Reports → Keep this report** to pin a report, and **Unpin report** to re
 
 ## Backup and restore
 
-Wait for active runs to finish, then stop the control service and any standalone runner. On the host, create a backup outside the installation directory:
+Wait for active runs to finish, then stop the control service and any standalone runner. From the installation directory, mount it and an existing backup parent directory into a disposable container. Replace `/path/to/backups` with an absolute host path outside the installation; the backup and restore destinations must not exist yet:
 
 ```bash
-node scripts/backup.js create /path/to/installation /path/to/backups/2026-10-14
-node scripts/backup.js restore /path/to/backups/2026-10-14 /path/to/new-data
+docker compose run --build --rm -T -v "$PWD:/backup-source" -v "/path/to/backups:/backup-output" checks node scripts/backup.js create /backup-source /backup-output/2026-10-14
+docker compose run --build --rm -T -v "/path/to/backups:/backup-output" checks node scripts/backup.js restore /backup-output/2026-10-14 /backup-output/restored-data
 ```
 
 The new destination contains data directories to mount into a fresh installation: `managed-config`, `scheduler-state`, `reports`, `visual-baselines`, plus `sites.json`/`scheduler.json` when present. It is not an application checkout. Restore never overwrites an existing directory. The backup refuses a live scheduler lock, symlinks and files that change during copying. Restore verifies file paths, a complete manifest and SHA-256 checksums before making the new destination available. Runtime locks/heartbeats, temporary files and report trash are excluded. Environment secrets in `.env` are not included; configure them separately. Custom data locations must be mapped into these standard directories before using this command. The first version is an offline directory backup, without compression or remote storage.

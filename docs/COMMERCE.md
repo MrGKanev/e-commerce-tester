@@ -69,7 +69,7 @@ Cart-changing scenarios clear the visitor cart before adding and again after the
 
 ## Local validation
 
-`pnpm test:commerce:local` uses a loopback server with a real cookie cart session. It checks locale paths, sale/compare-at prices, different-price variants, radio/option pickers, automatic line and order discounts, zero-decimal currency, stale UI prices, wrong currency/variant/quantity/cart rendering, JSON-LD ranges and mismatches, sellability, races and unsupported subscriptions. It is included in `test:acceptance:local` and CI.
+`pnpm test:commerce:local` uses a loopback server with a real cookie cart session. It checks locale paths, sale/compare-at prices, different-price variants, radio/option pickers, automatic line and order discounts, zero-decimal currency, stale UI prices, wrong currency/variant/quantity/cart rendering, JSON-LD ranges and mismatches, sellability, races and unsupported subscriptions. It is included in the local `test:acceptance:local` package, not the hosted quick CI job. See [local validation commands](CONTRIBUTING.md#validation).
 
 WooCommerce now uses its own adapter and suite; see [WooCommerce checks](WOOCOMMERCE.md). Shared money/schema utilities require explicit Woo precision and permalink identity. Shopify cart invariants remain separate from Woo tax/discount rules.
 
@@ -89,4 +89,4 @@ The JSON attachment `buyer-journey.json` holds the status and the expected/obser
 
 Additional selectors for custom themes: `searchInput`, `searchResults`, `cartUpdate`, `checkoutButton`, `checkoutSummary`, `checkoutQuantity`, `checkoutLinePrice`, together with the existing product/cart selectors. Ambiguous controls, single-quantity limits, unsupported products, CAPTCHA and an inaccessible checkout summary stay unverified; success is never accepted from the checkout URL alone.
 
-Local check for both platforms: `pnpm test:journey:local`. It is also part of the shared acceptance set in CI.
+Local check for both platforms: `pnpm test:journey:local`. It is part of the local acceptance package.

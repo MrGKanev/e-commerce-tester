@@ -99,6 +99,8 @@ test('runs the shared sequence and updates only its own marked PR comment across
   const dockerCalls=fs.readFileSync(path.join(f.root,'docker-calls.jsonl'),'utf8').trim().split('\n').map(JSON.parse);
   assert.deepEqual(dockerCalls.map(args=>args[7]), calls(f));
   assert.match(result(f).environment, /Docker Compose checks/);
+  assert.match(result(f).environment, /Docker-selected platform/);
+  assert.doesNotMatch(result(f).environment, /linux\/amd64/);
   const writes = fs.readFileSync(path.join(f.root, 'comment-writes.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
   assert.equal(writes.length, 2, 'One final publication per execution');
   for (const { body } of writes) {

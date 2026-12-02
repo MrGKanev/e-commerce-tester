@@ -116,7 +116,7 @@ The [additional regression batch](TESTS.md#reporting-negative-controls-and-redir
 
 The [cross-origin regression batch](TESTS.md#cross-origin-reporting-preflight-and-cookies--2026-11-19) verifies real native OPTIONS/POST behavior on two owned HTTPS origins: allow, missing/wrong allowed origin and missing allowed header. Same-origin reports carrying a seeded synthetic cookie bracket each attempt, while permitted cross-origin reports omit cookies. Only booleans/counters are attached; raw cookies/headers/bodies remain transient. These fixture results do not change live delivery flags or certify cross-browser/merchant infrastructure.
 
-Modern Web additionally records selected endpoint URL parse/scheme status and advisory `policy-csp-reporting-url` for invalid/non-HTTP references, without fetching or exporting endpoint values. This is a passive authored-configuration rule, not a security-baseline rule or TLS/CORS/delivery check. See [the reviewed test inventory and remaining obligations](MODERN-WEB-REVIEW.md).
+Modern Web additionally records selected endpoint URL parse/scheme status and advisory `policy-csp-reporting-url` for invalid/non-HTTP references, without fetching or exporting endpoint values. This is a passive authored-configuration rule, not a security-baseline rule or TLS/CORS/delivery check. See [the reviewed test inventory and remaining obligations](TESTS.md#historical-modern-web-review--2026-11-22).
 
 ## Rules
 
@@ -145,4 +145,23 @@ Destination comparison groups origin, resource type, method and source kind; it 
 
 Default limits: 100 script responses, 500 requests, 20 frames, five pages, 2 MiB per script and 8 MiB total script bytes. Configurable ceilings are validated in the settings schema. DOM forms/iframes are sampled up to 100 per frame. The body reader uses Playwright's buffered `response.body()`; declared content length is checked first, but undeclared/compressed bodies can allocate more memory before rejection. These are observation/retention budgets, not a hard streaming memory cap. The window defaults to 1000 ms plus a bounded two-second response drain; reported elapsed time includes navigation and inspection. It is unrelated to field INP.
 
-No merchant CSP, vendor permissions, app/plugin configuration or server files are changed. Admin publishing rights, WooCommerce filesystem/plugin integrity, effective CSP enforcement and sandboxed canary data-flow probes remain separate authorized work. See [the research and remaining controls](THIRD-PARTY-SECURITY-PLAN.md).
+No merchant CSP, vendor permissions, app/plugin configuration or server files are changed. Admin publishing rights, WooCommerce filesystem/plugin integrity, effective CSP enforcement and sandboxed canary data-flow probes remain separate authorized work. See [the research](#incident-and-platform-boundaries) and [remaining controls](#follow-up-controls-and-limits).
+
+## Incident and platform boundaries
+
+[Report URI's November 16 investigation](https://blog.report-uri.com/worlds-largest-brands-infected-with-malware-via-optimizely/) found 188 infected snippets associated with 178 organizations among 1,611 checked snippets. Malicious Project JavaScript was served through a trusted Optimizely delivery path, including observed customer-domain variants. The finding does not establish 178 compromises of customer servers. [Optimizely's November 17 preliminary report](https://pages.optimizely.com/rs/947-RKE-048/images/Security%20Incident%20Report%20-%20Optimizely%20Web%20Experimentation%20-%20Nov%2017%202026.pdf) is the vendor's account; incident scope and conclusions may develop. These sources do not establish comparative Shopify/WooCommerce attack-frequency trends.
+
+Shopify's checkout isolation is a useful boundary, not a description of every script on every page:
+
+- [Checkout UI extensions](https://shopify.dev/docs/api/checkout-ui-extensions/2025-10) restrict access to the checkout DOM and sensitive payment data.
+- [App/custom pixels](https://shopify.dev/docs/apps/build/marketing/pixels) execute in worker/iframe sandboxes, but still receive permitted events and can send data. Sandboxing is not a guarantee that an allowed integration is trustworthy.
+- [Storefront app embeds](https://shopify.dev/docs/apps/build/online-store/theme-app-extensions/configuration) can still run JavaScript in storefront pages. Product/cart/account pages and fake overlays remain separate attack surfaces.
+- Migration was staged: the [checkout.liquid information/shipping/payment cutoff](https://changelog.shopify.com/posts/the-checkout-liquid-theme-file-is-being-deprecated) was August 13, 2024; [thank-you/order-status migration and ScriptTag deadlines](https://shopify.dev/docs/apps/build/checkout) came later. Do not describe all Shopify applications as sandboxed since 2024.
+
+WooCommerce monitoring also needs an installation-side track. [Official security guidance](https://developer.woocommerce.com/docs/best-practices/security/security-best-practices/) includes updates, integrity checks and malware scanning; public browser tests cannot establish backend/plugin integrity.
+
+## Follow-up controls and limits
+
+- Passive native CSP violation telemetry is implemented (2026-11-19), including enforced/report-only disposition and bounded redaction; see [coverage and limits](SECURITY-MONITORING.md#csp-violation-telemetry--2026-11-19). Continue extending effective policy diagnostics across enforced/report-only `script-src`, `connect-src`, `form-action`, `frame-src` and `worker-src`, with observed CSP violations where available. A compromised already-authorized vendor can pass an origin allowlist. Integrity pinning is useful for stable versioned resources; automatically pinning mutable A/B snippets creates breakage and noise.
+- With authorized administrator access, audit who can publish code in tag managers/experimentation tools, Shopify app embeds/custom pixels, theme access and API tokens. For WooCommerce, separately audit admins, plugins/themes/core and server-side file changes. A public Playwright run cannot enumerate these permissions.
+- Scheduled replay and cross-region/device sampling improve observation, but delayed, targeted or automation-aware attacks may remain invisible. Mobile emulation does not certify real-iPhone behavior. A passing run means no issue was observed in the exercised scenario; it does not certify a store as uncompromised.

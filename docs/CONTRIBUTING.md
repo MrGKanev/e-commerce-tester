@@ -16,7 +16,7 @@ cd e-commerce-tester
 docker compose --profile validation build checks
 ```
 
-Use Docker for every runtime check and reproduction, including unit tests and isolated retries. Runtime/validation services use Docker's selected native architecture and the pinned project Dockerfile. Its Playwright base image supplies the runtime Node version; `.nvmrc` is only for optional host report tooling, not an alternate test runtime. Host editing, Git/GitHub, guidance and report orchestration are allowed; host test/browser execution is not. If Docker is unavailable, start it or report validation as blocked without falling back to macOS/Windows. Do not restart an active user service to test changes.
+Use Docker for every runtime check and reproduction, including unit tests and isolated retries. Runtime/validation services use Docker's selected architecture (normally native to the Docker host) and the pinned project Dockerfile. Docker platform overrides or a remote Docker host can change that choice. Its Playwright base image supplies the runtime Node version; `.nvmrc` is only for optional host report tooling, not an alternate test runtime. Host editing, Git/GitHub, guidance and report orchestration are allowed; host test/browser execution is not. If Docker is unavailable, start it or report validation as blocked without falling back to macOS/Windows. Do not restart an active user service to test changes.
 
 ## Upstream web guidance
 

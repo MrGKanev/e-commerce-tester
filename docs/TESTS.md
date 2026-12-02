@@ -80,7 +80,7 @@ Skipped grouped components now add named `component-skip` annotations, retained 
 
 ## Docker-only validation policy — 2026-11-27
 
-The user requires all future execution/reproduction, including unit tests and isolated retries, inside the project Docker environment. `AGENTS.md` records this as mandatory. The isolated Compose `checks` service has no merchant configuration, credentials or baseline mounts; Docker now selects the native platform for runtime and validation. Host Git/GitHub, editing, guidance and Docker/report orchestration remain allowed. Existing macOS and amd64 validation records below retain their historical environments and must not be presented as native ARM evidence.
+The user requires all future execution/reproduction, including unit tests and isolated retries, inside the project Docker environment. `AGENTS.md` records this as mandatory. The isolated Compose `checks` service has no merchant configuration, credentials or baseline mounts; Docker now selects the platform for runtime and validation, normally native to the Docker host. Host Git/GitHub, editing, guidance and Docker/report orchestration remain allowed. Existing macOS and amd64 validation records below retain their historical environments and must not be presented as native ARM evidence.
 
 `check:local`/`check:pr` now launch every stage through `docker compose run --build --rm -T checks`; Docker failure stops the run without a host fallback. Regression coverage checks the Docker command mapping and failure/no-fallback reporting. The quick single CI job uses the same Playwright base image and its Node runtime with init enabled; the toolchain check rejects a CI/Dockerfile image mismatch. Full browser series remain local Docker workloads, not hosted matrix jobs. Starting disposable checks does not restart a user's control/scheduler services.
 
@@ -212,7 +212,7 @@ Local validation: the eight-case quick set passed in 10.2 seconds; the two combi
 
 ## Stable release calibration — 2026-11-26
 
-[Release gates and deferred work](MODERN-WEB-REVIEW.md#stable-release-boundary--2026-11-26). Linux CI run [45792517277](https://github.com/MrGKanev/e-commerce-tester/actions/runs/45792517277) passed 1480 Modern Web cases but failed six native textarea end-reachability assertions. The same six failures were reproduced in the pinned Playwright noble image. The fixture now uses Tailwind `leading-tight` to bound OS-dependent fallback-font line-box differences; all 30 desktop/mobile Chromium field-content cases then passed in that image. Production geometry thresholds, advisory severity, unknown outcomes and rule IDs are unchanged. Desktop/mobile fixture screenshots were inspected. The configured inventory remains 743 definitions / 3715 five-profile executions.
+[Release gates and deferred work](TESTS.md#stable-release-boundary--2026-11-26). Linux CI run [45792517277](https://github.com/MrGKanev/e-commerce-tester/actions/runs/45792517277) passed 1480 Modern Web cases but failed six native textarea end-reachability assertions. The same six failures were reproduced in the pinned Playwright noble image. The fixture now uses Tailwind `leading-tight` to bound OS-dependent fallback-font line-box differences; all 30 desktop/mobile Chromium field-content cases then passed in that image. Production geometry thresholds, advisory severity, unknown outcomes and rule IDs are unchanged. Desktop/mobile fixture screenshots were inspected. The configured inventory remains 743 definitions / 3715 five-profile executions.
 
 `pnpm check` passed with 128 unit tests, the local CSS build passed, and the current registry audit reported zero known advisories. [PR #29's validation summary and checks](https://github.com/MrGKanev/e-commerce-tester/pull/29) track the subsequent whole-chain and five-profile stabilization results separately; these focused results alone do not close the release gates.
 
@@ -222,7 +222,7 @@ CI run [45825238474](https://github.com/MrGKanev/e-commerce-tester/actions/runs/
 
 The expanded five-profile run also found two desktop WebKit tooltip positive-fixture failures (`tooltip-hover-persistence`). The fixtures placed the hint far below its trigger while allowing only 250 ms to cross the gap. Their Tailwind position now keeps a small real gap so the 12-step pointer path fits that authored grace period; both previously failing cases passed the focused WebKit rerun. The occlusion cover and replacement selector follow the same fixture position. The immediate-hide negative fixture, production probe, sample windows, rule severity and guide status are unchanged. Source: [interest-triggered-tooltips, WCAG hoverability/persistence](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/ui-behaviors/interest-triggered-tooltips.md). Remaining whole-profile and all-five tooltip results are tracked in PR #29; do not relabel the initial failed run as a pass.
 
-Current follow-up: [native details ownership/widget continuation](#native-details-ownership-and-widget-continuation--2026-11-22) and [current inventory/review](MODERN-WEB-REVIEW.md). Older validation records below retain their historical scope.
+Follow-up: [native details ownership/widget continuation](#native-details-ownership-and-widget-continuation--2026-11-22) and the [historical inventory/review](#historical-modern-web-review--2026-11-22). Older validation records below retain their historical scope.
 
 Latest handoff: [MODERN-WEB.md](MODERN-WEB.md#current-handoff--2026-11-18). Executable interaction batch `810562a` passed the full local acceptance chain, 500 Modern Web fixtures across five browser projects, 24 production-entry scenarios and 99 unit tests. [PR #29 checks](https://github.com/MrGKanev/e-commerce-tester/pull/29/checks) show current remote status; the prior handoff passed [GitHub CI run 44262956294](https://github.com/MrGKanev/e-commerce-tester/actions/runs/44262956294). Dependency PRs #23, #25, #26 and #27 are superseded and closed. This records a validated batch, not completion of all remaining guides.
 
@@ -476,7 +476,7 @@ The reported Zerno run `2026-11-18_09-09-43-561` was inspected offline. Its Z2 t
 
 ## Script and payment monitoring — 2026-11-18
 
-`44-security-monitoring.spec.ts` adds opt-in shared Shopify/WooCommerce `@full @security` scenarios: actual response/inline script SHA-256 drift, outbound origin/type/method changes per consent phase, and checkout/form/frame/card-field contracts. Report mode produces reviewable JSON/text evidence; strict mode requires a reviewed baseline. Missing, pending, oversized or unavailable observations remain unverified. Runs never promote baselines. [Configuration, rule IDs and limitations](SECURITY-MONITORING.md); [research and follow-up controls](THIRD-PARTY-SECURITY-PLAN.md).
+`44-security-monitoring.spec.ts` adds opt-in shared Shopify/WooCommerce `@full @security` scenarios: actual response/inline script SHA-256 drift, outbound origin/type/method changes per consent phase, and checkout/form/frame/card-field contracts. Report mode produces reviewable JSON/text evidence; strict mode requires a reviewed baseline. Missing, pending, oversized or unavailable observations remain unverified. Runs never promote baselines. [Configuration, rule IDs and limitations](SECURITY-MONITORING.md); [research and follow-up controls](SECURITY-MONITORING.md#incident-and-platform-boundaries).
 
 Owned fixtures cover content changes at the same URL, reviewed variants, delayed loaders/real redirects, POST/beacon/image/frame/WebSocket destinations, consent isolation/refused submitters, worker gaps, payment overlays/contracts, HTTP failures, pending scripts, bounds and teardown. `pnpm test:security:entry:local` exercises the real suite for both platforms and desktop/mobile in candidate/approved/drift modes (72 cases, including 24 expected strict failures). `pnpm test:security:local` runs focused Chromium desktop/mobile fixtures; the config also offers Firefox/WebKit/mobile WebKit. All 85 focused cases passed across the five browser projects. `pnpm check` passed with 110 unit tests; eleven additional Node tests cover privacy fingerprints, approval/path isolation, schema/config validation and the offline CLI. The existing backup/restore fixture now preserves security baselines. Legacy monitoring and the shared Pages local regression also passed; desktop/mobile fixture screenshots were inspected. Full acceptance and live stores were not run for this batch. Both security commands are included in local acceptance. No live store or administrator/server integrity is verified.
 
@@ -498,7 +498,7 @@ Validation: all 115 security fixture cases passed across Chromium desktop/mobile
 
 ## Prioritized review, table scrolling and reporting URLs — 2026-11-19
 
-The [implementation/test review](MODERN-WEB-REVIEW.md) separates useful safe automatic work from feature/sandbox, private-access and real-device/AT obligations. It inventories the current passive, guarded-interaction, production-entry, privacy/baseline and local reporting test layers and records their exact limits. Source/why/how comments now accompany the Modern Web modules, CSP collector, security monitor and baseline/reporting fixtures; operational approval policy is explicitly distinguished from normative browser standards.
+The [implementation/test review](TESTS.md#historical-modern-web-review--2026-11-22) separates useful safe automatic work from feature/sandbox, private-access and real-device/AT obligations. It inventories the current passive, guarded-interaction, production-entry, privacy/baseline and local reporting test layers and records their exact limits. Source/why/how comments now accompany the Modern Web modules, CSP collector, security monitor and baseline/reporting fixtures; operational approval policy is explicitly distinguished from normative browser standards.
 
 | Rule ID | Source | Severity / observable contract |
 | --- | --- | --- |
@@ -766,3 +766,194 @@ Validation after the refresh: frozen installation, local CSS build, `pnpm check`
 GitHub CI exposed a collision on legacy fixed port 45994. The parent claims acceptance runner now binds an OS-assigned loopback port before spawning Playwright and supplies its URL through STORE_URL. Workers no longer own a fixed-port server. Fixture-only mode/state endpoints preserve the existing assertions and counters; both platform servers close in finally. A Node regression occupies the old port (or accepts that it is already occupied), starts two independent dynamic-port fixtures and verifies no request reaches the unrelated listener. All 40 browser claims cases and the complete check (99 unit tests) pass locally after this change.
 
 Final batch checks: `pnpm check` passed with 128 unit tests, TypeScript, lint, toolchain and exact 209-guide metadata validation. `playwright --list` confirms 567 definitions in 34 files / 2835 configured five-profile executions. These inventory counts do not imply a full-matrix run.
+
+
+## Historical Modern Web review — 2026-11-22
+
+The following is a dated review and validation history; current coverage and priorities are in [Modern Web checks](MODERN-WEB.md#complete-catalog-mapping).
+
+[Coverage matrix](MODERN-WEB.md#complete-catalog-mapping) · [Validation record](TESTS.md)
+
+The current [quick-CI/local-browser policy](TESTS.md#quick-ci-and-full-local-browser-reporting--2026-11-27) supersedes the hosted matrix below: only quick quality/CSS checks run on GitHub; full acceptance and all five profiles run locally and can publish a separate PR report. The cancelled `bf61061` run is setup evidence only. A green quick job does not close Linux/browser/device release obligations.
+
+The [carousel retained-ownership continuation](TESTS.md#carousel-retained-ownership--2026-11-27) adds eleven definitions for preserving authored state/focus and stopping later roots after known loss. It does not close arbitrary delayed work, cross-inspector coordination or device/AT obligations, and does not promote guide status. Validation scope is recorded in the linked entry.
+
+The [tooltip retained-association continuation](TESTS.md#tooltip-retained-associations-and-single-focus--2026-11-27) adds thirteen tooltip definitions and one carousel focus-redirect regression, shares retained focus ownership and strengthens actual Full entry with a real tooltip pair. It preserves existing warnings/guide statuses and leaves delayed/global ownership, rich hints and device/AT obligations open.
+
+### Stable release boundary — 2026-11-26
+
+Later verification and CI diagnosis are recorded in [TESTS.md](TESTS.md#complete-local-rerun-and-ci-diagnosis--2026-11-27). Published `fc4afe2` passed its main Linux quality/acceptance job, while four matrix jobs could not load missing generated CSS and Firefox could not install dependencies after an external APT 403. Those setup failures are not passing browser coverage or failed storefront assertions. The subsequent unpublished [CI correction](TESTS.md#ci-setup-correction--2026-11-27) adds per-matrix CSS builds, pins Ubuntu 24.04 and removes duplicate Chromium matrix jobs; its workflow lint and discovery passed, while hosted verification remains open. The unpublished local optimization batch separately passed static checks, CSS, the full acceptance chain and all 4085 five-profile browser executions on local macOS fixtures; it has not been published or exercised by a new hosted run.
+
+Local continuation on November 27: the complete acceptance chain and all 3700 configured five-profile Modern Web executions passed in separate sequential runs on `af992db`, with command-scoped wake protection. Earlier timeout attempts, focused reruns, dependency audit and limitations are recorded in [TESTS.md](TESTS.md#release-validation-continuation--2026-11-27). The Linux CI gate and new parallel CI matrix remain unverified.
+
+The earlier published merge commit `5d5ab50` did pass [Linux CI](https://github.com/MrGKanev/e-commerce-tester/actions/runs/45838626842); that run does not cover the later execution-tier changes. The new workflow passes actionlint and all five profile names discover 740 cases each locally. Docker and Linux CI for `af992db` remain unavailable or unverified respectively.
+
+Stabilize the implemented scope before adding more guide coverage. [PR #29's validation summary and checks](https://github.com/MrGKanev/e-commerce-tester/pull/29) track completion of these gates; dated focused results below retain their historical scope. The release gates are:
+
+1. Fix the six Linux Chromium textarea fixture failures in [CI run 45792517277](https://github.com/MrGKanev/e-commerce-tester/actions/runs/45792517277). Native caret scrolling can leave part of a line box below the scrollport with OS-dependent fallback fonts; this must not become a storefront failure or a relaxed production threshold.
+2. Pass `pnpm check`, the CSS build, the complete sequential local acceptance chain and the configured five-profile Modern Web matrix. Record actual results separately from inventory counts. Recheck dependency advisories.
+3. Obtain passing CI for the corrected branch before merging/releasing. Local validation alone does not replace Linux CI; do not mark the existing failing commit stable.
+
+After that checkpoint, continue the backlog below in separate tested batches: retained ownership across remaining helpers/inspectors, broader table/text geometry, then explicitly configured sandbox workflows. Device/assistive-technology and private-access security work remain separate obligations. Completing all 110 open guide topics is not a prerequisite for a stable release of the documented bounded checks.
+
+209 guide topics remain **1 Covered / 62 Partial / 48 Pending / 98 outside scope**. These are topics, not test counts. The existing suite already covers forms, disclosures, tabs, sliders, composite/menu/tooltip/carousel keyboard samples, responsive/text/preference stress, table/progress semantics, resource hints, policies and opt-in script/destination/payment monitoring. Do not add a second generic inspector or count axe/fixtures alone as completion.
+
+### Current scope and remaining counts
+
+The current Modern Web fixture inventory is **842 browser test definitions in 39 files**, configured in five browser profiles (**4210 executions**); a separate pure continuation contract runs once under `test:unit`. The maintained `pnpm test:modern-web:local` acceptance calibration selects the two Chromium profiles; `pnpm test:modern-web:browsers:local` selects all five. The earlier November 27 full-matrix result covers the previous 740 definitions; later clipping batches and their validation scopes are recorded in [TESTS.md](TESTS.md#control-clipping-leading-edges--2026-11-27). Inventory counts do not establish a new full-matrix pass.
+
+Latest focused verification (2026-11-26): **440 fixture executions** across five profiles passed for native details ownership, widget continuation and composites. The actual Full entry passed **24 scenarios**, and isolated `pnpm check` passed **128/128 unit tests**. A full-matrix attempt was interrupted after 811 passes and concurrent-run failures; affected composite root-focus cases passed in the isolated focused run. The whole acceptance chain and entire configured matrix were not repeated. Earlier validation and limitations are retained below and in TESTS.md.
+
+An additional isolated Desktop Chrome run passed 200 cases in six checkbox, select, switch, widget/slider, table-scroll and field ownership suites. It does not establish a five-profile or full-matrix pass.
+
+Of 209 guide topics, **111 are in scope**: 1 Covered, 62 Partial and 48 Pending; 98 are outside project scope. Therefore **110 topics have remaining obligations** (62 to extend and 48 pending), not 110 known missing test cases. Every Partial topic can already have substantial code and positive/negative regression coverage. Required manual/sandbox/private-access obligations prevent promoting those topics from tests alone.
+
+The later [shared-visit optimization](TESTS.md#shared-visits-and-traffic-reduction--2026-11-27) reduces repeated Full inventory navigation while retaining independent contexts for URLs and stateful suites. Its controlled traffic comparison and focused regressions do not replace the full acceptance/CI gates. Observed page-load WebSockets explicitly exclude terminal active probes in the shared visit; passive evidence and screenshots remain authentic. Guide totals and the broader ownership/device/AT backlog are unchanged.
+
+Completed executable areas include retained form/select/checkbox ownership and cleanup, bounded vertical/horizontal text editing, table scrolling/explicit header graphs/spans/gaps/anchors/columns/implied rows/group scopes/directional scans, presentation/preference stress, policy diagnostics, and opt-in script/destination/payment/CSP monitoring with offline baseline review and owned reporting calibration. The decision table and append-only validation records below distinguish implementation from complete coverage.
+
+Security remaining work has no fixed test-case count in the current plan. Open tracks include broader effective-policy/worker-internal observability, reporting ingestion/alerting, authorized publishing/admin/token/file-integrity audits, and real-device/regional/scenario calibration. See [the security plan](SECURITY-MONITORING.md#follow-up-controls-and-limits); browser evidence does not certify a malware-clean installation or backend integrity.
+
+### Chosen work and why
+
+| Decision | Result / reason |
+| --- | --- |
+| Check bounded table-span occupancy | A bounded native model now covers slot intersections, gaps/anchors, leading colgroup/col declarations and implied row-group tails, including rowspan zero. Hidden/alternate/oversized models remain unknown; complete associations, CSS appearance and AT behavior stay unverified. |
+| Check scoped and scanned headers | Explicit headers graphs, group candidates and native west/north/Auto scans have separate bounded evidence. Scope colgroup requires a real anchor group; opaque blocks/emptiness/precedence prevent nearest-header guesses. The final bounded union now applies explicit precedence and empty/self/dedup cleanup; broader models and AT remain open. |
+| Check whole-control ancestor clipping | Bounded full and partial border-box clipping are advisory; min/max, nested-axis and excluded-scope regressions are present. Ignored hidden clip margins no longer suppress observations; glyph/complex clips remain open. Five browser profiles include actual trusted touch-pointer delivery with explicit emulation limits. |
+| Preserve checkbox ownership | Binary Space reversal retains exact nodes/context and never refocuses after theft. Mixed states are excluded; native conditional DOM cleanup is distinguished from keyboard success; custom ARIA state is preserved on incomplete reversal. |
+| Preserve required-select ownership | Exact retained options/selection and private bounded signatures stop probes/cleanup from overwriting authored choices or reordered/replaced option lists. DOM restoration is explicit; application reset/AT/OS behavior remains unknown. |
+| Sample horizontal textarea editing | Empty explicit wrap=off LTR fields share retained safety/cleanup with vertical samples; native hidden-scrollbar behavior and scripted equivalents are accepted. RTL/mixed-bidi and text-input logical-end probes plus input/select geometry now have bounded evidence; visual/grapheme/IME, picker and glyph/complex visibility remain unknown. |
+| Validate explicit header graphs | Bounded same-table unique-target cycle recognition and duplicate ASCII token syntax, preserving hidden referenced intermediates and unknown edges. Passive Full/Pages evidence; no AT or automatic span association claim. |
+| Implement bounded textarea editing | Empty-only, retained 12-line/14-arrow sample accepts fixed scrolling, growth and scripted equivalents; authored cancellation alone can warn. The guide advances to Partial with sizing/clipping/device gaps. |
+| Implement table keyboard scroll now | Observable user behavior, no purchase/form action, and existing frozen Full probe infrastructure. `coverage.tableScroll` reuses widgets evidence. Retain one table/region, skip unsafe/ambiguous scopes, restore scroll/focus and suppress dependency-contaminated findings. Native uncalibrated keyboard policy is unknown; only observed key cancellation without movement warns. |
+| Inspect selected reporting URL now | Existing owned negative fixtures established that a matched endpoint name can point to a rejected URL. Add token-free URL parse/scheme evidence and `policy-csp-reporting-url`; no endpoint fetch, TLS/CORS/delivery claim or raw URL export. |
+| Apply seven verified legacy JS findings | Dense validated arrays can use copying methods; clearing an ordinary container needs no HTML parser; Error options preserve a non-enumerable cause. Node 22+ and Baseline Widely browser policy support these APIs. All seven findings were reviewed; the rescan has zero findings across its limited 38 guides/52 rules. |
+| Preserve source rationale in code | Module/rule comments link precise guides/spec sections and explain first-directive precedence, no form-action fallback, redaction, retained-node checks, native event limitations, local TLS/debug flags, CORS credentials and explicit offline baseline approval. Repository approval policy is identified as such, not attributed to CSP/SRI. |
+
+### Work to do next
+
+| Priority / boundary | Next useful contract |
+| --- | --- |
+| Safe automatic work | Extend retained ownership beyond the strengthened slider/table probes to remaining widgets/business contracts; cover anonymous/hidden/alternate table models beyond the bounded final header union; investigate complex/glyph clipping and field resizing beyond simple border-box geometry, and bidi visual/grapheme behavior beyond logical-end samples. Native select text/picker, IME, real devices and AT need separate calibration. Extend shared modules with positive/negative/browser fixtures before changing guide status. |
+| Needs an explicit feature/sandbox contract | Successful/async form submission, sign-in/autofill/password managers, custom form reset/restore, theme-toggle persistence, drag/reorder commands, progress completion, SPA/back restoration and meaningful canvas alternatives. Do not guess selectors or mutate live commerce. |
+| Needs real device / assistive technology | Native IME composition, OS text scale/keyboards, real touch/gesture behavior, screen-reader speech, closed-shadow/private ElementInternals and exhaustive global focus order. Synthetic dispatch/emulation cannot certify these. |
+| Needs authorized private access | Merchant reporting receiver ingestion/alerting, tag-manager/app publishing rights, WooCommerce filesystem/plugin integrity and sandbox canary data flow. Public browser monitoring cannot establish these. |
+| Keep observational | Field INP, exact network priority, CSP enforcement completeness, malware absence and reporting best-effort delivery. No modern API adoption requirement or automatic baseline promotion. |
+
+### Test inventory: what each layer establishes
+
+| Area | Files / command | Evidence and limit |
+| --- | --- | --- |
+| Static rule/catalog integrity | `pnpm check` | TypeScript, ESLint, Node unit tests, pinned toolchain and exact local 209-ID metadata. Not browser behavior. |
+| Passive Modern Web | `checks/modern-web*.spec.ts`, `pnpm test:modern-web:local` | Positive/negative owned DOM/resource/policy fixtures; desktop/mobile Chromium by default, installed Firefox/WebKit projects available. Advisory heuristics retain explicit unknowns. |
+| Table scroll and retained ownership | `checks/modern-web-table-scroll.spec.ts` | Native LTR/RTL, authored equivalent, cancelled keys, hidden/inert/nonoverflow/grid/editable/modal exclusions, requests, rerenders/focus theft, exact parent/semantic ownership, compare-before-restore, changed original focus targets, stop-after-loss and candidate limits. Five-project run; no commands or submissions. |
+| Policy URL/source parsing | `checks/modern-web-policy.spec.ts` | CSP fallback/duplicate/empty precedence, meta/report-only separation, dictionary limits/escapes, endpoint matching and URL parse/scheme checks with redaction/no fetch. Not full Structured Fields/CSP matching or delivery certification. |
+| Full actual production entry | `pnpm test:modern-web:entry:local` | Actual `43-modern-web.spec.ts` on Shopify/WooCommerce desktop/mobile; seven attachment families, table-scroll evidence, one document visit, quarantine/no probe traffic. Prevents unit-only coverage claims. |
+| Pages shared audit | `pnpm test:pages:local` | Shared metadata/media/axe/spelling/policy evidence, optional headers and real redirect final-response attribution without refetch. Configured/discovered callers reuse their goto response. |
+| Script/payment/CSP monitor | `pnpm test:security:local`, `checks/security-monitoring.spec.ts` | Actual bytes/redirects/destinations/consent isolation/payment contracts/native CSP events, incomplete limits/worker gaps and teardown. Available five-engine/project fixtures. No adversarial malware proof. |
+| Security actual production entry | `pnpm test:security:entry:local` | Candidate/approved/drift/CSP/worker scenarios, exact intentional strict failures and unchanged baseline/history across both platforms and desktop/mobile. |
+| Modern reporting upload | `pnpm test:security:reporting:local` | Full Chromium/new headless, temporary pinned HTTPS, actual local receipt and failing receiver, document-scoped positive/negative controls and CORS/cookie contracts. Normal shell/other engines/production ingestion remain unknown. |
+| Baseline review/history/privacy | `scripts/security-model.test.js`, privacy/backup Node tests under `pnpm check` | Review hashes, variants, approval reasons, history links, path confinement, locking and artifact filtering. Local tamper evidence is not an authenticated signature or known-good provenance. |
+| Control/report regressions | `pnpm test:control:local`, `pnpm test:reporting` | Actual local panel/report behavior, desktop/mobile/axe and retained business statuses after internal JS modernization. |
+| Whole configured local chain | `pnpm test:acceptance:local` | Runs the maintained acceptance commands above plus commerce, platform, journey, operations and monitoring checks against owned fixtures. Never contacts merchants or downloads guidance. Broader five-project fixture calibration is separate. |
+
+### Source ledger and comment convention
+
+Use a nearby `Source:` comment with the exact URL, followed by **what is observed, why this implementation choice is necessary, and what is not established**. Prefer normative sections for parsing/behavior and upstream guides for design recommendations; never assert that a guide requires an operational policy we invented.
+
+- [Responsive table markup/keyboard region](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/ui-atoms/responsive-table.md): `tests/modern-web-table-scroll.ts`.
+- [Keyboard/focus accessibility](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/accessibility.md): retained focus cleanup, no injected tabindex or command activation.
+- [CSP3 fallback list](https://www.w3.org/TR/CSP3/#directive-fallback-list): `tests/modern-web-policy.ts` and its fixtures.
+- [Reporting endpoint processing](https://www.w3.org/TR/reporting-1/#process-header): bounded dictionary/URL recognition; syntax does not prove TLS or delivery.
+- [Reporting delivery and credentials](https://www.w3.org/TR/reporting-1/#try-delivery): native upload/CORS/cookie fixtures; same-origin credentials differ from cross-origin.
+- [CSP violation reporting](https://www.w3.org/TR/CSP3/#report-violation): `tests/security-csp.ts`; native DOM events remain page-context telemetry, not server acknowledgement.
+- [Chrome Reporting API debug delay](https://developer.chrome.com/docs/capabilities/web-apis/reporting-api) and [full Chromium/new headless](https://playwright.dev/docs/browsers#chromium-new-headless-mode): isolated owned fixture browser, no production flag changes.
+- [JS immutable copies, Error cause and DOM replacement](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/js/js.md): dense validated collections and parser-free ordinary-container clearing; public error filtering remains intact.
+- [Repository baseline approval policy](SECURITY-MONITORING.md#evidence-and-approval): explicit offline review/provenance, never auto-approval by a run.
+
+Validation completed: full local acceptance and `pnpm check` (128 unit tests) passed; targeted five-project runs passed 90 table cases, 100 policy cases, the 25 final response-vs-base assertions and 10 combined serialization/redaction cases. Exact current catalog equality passed (209 IDs); verified legacy rescan is clean within its limited 38-guide scope. CSS build and desktop/mobile screenshots were checked. [Detailed record](TESTS.md#prioritized-review-table-scrolling-and-reporting-urls--2026-11-19). No live store, merchant baseline or administrator access was used.
+
+Follow-up: [required-field ownership/cleanup](MODERN-WEB.md#required-field-ownership-and-cleanup--2026-11-19) now stops on authored value/identity/editability changes and records cleanup outcomes. That prerequisite batch left long-content reachability Pending; the subsequent bounded textarea sample below advances the topic to Partial. Fixed-size scrolling is an accepted fallback.
+
+Follow-up: [long textarea content](MODERN-WEB.md#long-textarea-content--2026-11-19) adds a guarded vertical editing sample, native/growing fallbacks, authored-cancellation advisory and explicit cleanup. The guide is now Partial; horizontal/input/select/ancestor-clip/device obligations remain open.
+
+Textarea batch validation: 185 final five-project browser cases, six repeated Firefox padding cases, all 24 actual Full entry scenarios and final `pnpm check` (128 unit tests) passed. CSS rebuilt; desktop/mobile screenshots checked. Full local acceptance was not repeated.
+
+Follow-up: [explicit header graphs](MODERN-WEB.md#explicit-table-header-graph--2026-11-19) now detect confirmed direct/transitive self-targeting and duplicate tokens with bounded unknowns, structural finding selectors and passive Full/Pages integration. `responsive-table` stays Partial.
+
+Header-graph batch validation: 155 final five-project browser cases (85 new), 12 three-engine Pages cases, 24 actual Full entry scenarios and `pnpm check` (128 unit tests) passed. CSS/screenshots/metadata/diff checks passed; full acceptance was not repeated.
+
+Follow-up: [horizontal textarea content](MODERN-WEB.md#horizontal-non-wrapping-textarea-content--2026-11-19) adds a guarded explicit wrap=off LTR sample using the same retained-node routine. The guide remains Partial; unsupported direction/wrapping, application reset and glyph/ancestor visibility remain unknown.
+
+Horizontal textarea batch validation: 290 final five-project browser cases (105 new), all 24 actual Full entry scenarios and `pnpm check` (128 unit tests) passed. CSS rebuilt; desktop/mobile screenshots and final metadata/diff checks passed. Full acceptance was not repeated.
+
+Follow-up 2026-11-20: [required-select ownership/cleanup](MODERN-WEB.md#required-select-ownership-and-cleanup--2026-11-20) now preserves authored choices and option mutations with explicit DOM restoration status. No guide promotion or successful-submission/application-reset claim.
+
+Select-ownership batch validation: 265 five-project browser cases (125 new), all 24 actual Full entry scenarios and final `pnpm check` (128 unit tests) passed. CSS rebuilt; desktop/mobile screenshots and metadata/diff checks passed. Full acceptance was not repeated.
+
+Follow-up 2026-11-20: [checkbox ownership/conditional reversal](MODERN-WEB.md#checkbox-ownership-and-conditional-reversal--2026-11-20) adds exact-node/state/focus safety, mixed exclusions and explicit keyboard/native/custom cleanup limits. The guide remains Partial.
+
+Checkbox batch validation: 280 five-project browser cases (110 new), five final ancestor/candidate repetitions, 24 actual Full entry scenarios and `pnpm check` (128 unit tests) passed. CSS/screenshots/metadata/diff checks passed; full acceptance was not repeated.
+
+Follow-up 2026-11-20: [bounded span occupancy](MODERN-WEB.md#bounded-table-span-occupancy--2026-11-20) now checks fully rendered declared native row groups for confirmed slot overlap, with null unknowns, buffered findings and work bounds. `responsive-table` stays Partial.
+
+Span-occupancy batch validation: 280 five-project browser cases (125 new), 12 three-engine Pages cases, 24 actual Full entry scenarios and final `pnpm check` (128 unit tests) passed. CSS/screenshots/metadata/diff checks passed; full acceptance was not repeated.
+
+
+Follow-up 2026-11-20: [whole-control ancestor clipping and emulation](MODERN-WEB.md#whole-control-ancestor-clipping-and-emulation--2026-11-20) adds bounded advisory clipping geometry, device/input-method regressions and an explicit five-project local command. The form-factor guide stays Partial; OS/AT and complex clipping obligations remain open.
+
+
+Device execution options (current local audit, 2026-11-20):
+
+| Environment | What it adds | Current local state / limits |
+| --- | --- | --- |
+| Playwright descriptors | Browser viewport/device scale, mobile/touch and media preferences; actual browser keyboard/tap delivery | Configured in all five Modern Web projects. Mobile WebKit's zero maxTouchPoints is recorded separately from successful trusted touch-pointer delivery. |
+| [Android Emulator / AVD](https://developer.android.com/studio/run/emulator) | Android OS/browser environment for platform-specific cases | `adb` is available; the `emulator` executable was not found in PATH. No AVD was started or certified by this batch. |
+| [Xcode Simulator](https://developer.apple.com/xcode) | Simulated iOS/Safari environment and OS-specific integration | `xcrun simctl` is unavailable in the selected developer toolchain. No simulator was started or certified by this batch. |
+| Real device / assistive technology | Physical input, actual platform accessibility speech, browser chrome and hardware constraints | Separate authorized fixture execution is still required; [Apple notes simulator/hardware differences](https://developer.apple.com/documentation/xcode/testing-a-beta-os). Emulation does not establish real-device performance or field INP. |
+
+
+Follow-up 2026-11-20: [bounded table-grid coverage/anchors](MODERN-WEB.md#bounded-table-grid-coverage-and-anchors--2026-11-20) adds separate passive advisories for uncovered slots and rows/columns with no anchored cell, preserving null unknowns and the existing shared span-model bounds. Empty cells count as coverage; a prior rowspan covering a row is not a new anchor. The guide stays Partial.
+
+
+Follow-up 2026-11-20: [declared table columns](MODERN-WEB.md#declared-table-columns--2026-11-20) expands the passive grid model to normal leading colgroup/col declarations, child-vs-parent span precedence and bounded initial widths. Existing advisory IDs are retained; hidden/collapsed/late/malformed structures stay unknown and guide status remains Partial.
+
+
+Follow-up 2026-11-20: [implied table rows/zero spans](MODERN-WEB.md#implied-table-rows-and-zero-spans--2026-11-20) replaces the blanket implied-row exclusion with bounded row-group closure. Real DOM rows and all logical rows are recorded separately; the 100-row cap includes implied rows across groups, and zero spans consume the expanded assignment budget. Existing advisory IDs/status totals remain unchanged.
+
+
+Follow-up 2026-11-20: [group-scoped table headers](MODERN-WEB.md#group-scoped-table-headers--2026-11-20) adds bounded group-candidate counters and a confirmed colgroup-anchor advisory, explicit-headers precedence and logical footer ordering. This is a subset of header assignment; full automatic relationships and speech remain unverified.
+
+
+Follow-up 2026-11-20: [native table-header scanning](MODERN-WEB.md#native-table-header-scanning--2026-11-20) adds bounded west/north scans, opaque blocks, Auto orientation, empty/self removal and deduplicated directional counts. Explicit/group results remain separate; complete associations and speech are not certified.
+
+See the [implementation, limitations and validation record](MODERN-WEB.md#header-unions-and-bounded-field-follow-ups--2026-11-20).
+
+See the [implementation, limitations and validation record](MODERN-WEB.md#field-geometry-boundary-regressions--2026-11-20).
+
+See the [implementation, limitations and validation record](MODERN-WEB.md#retained-table-scroll-ownership--2026-11-20).
+
+[Implementation, unchanged rules and bounds](MODERN-WEB.md#slider-ownership-and-native-scroll-cleanup--2026-11-21) · [Validation and remaining-work index](TESTS.md#slider-ownership-and-native-scroll-cleanup--2026-11-21). Two workers owned separate production/spec pairs; the main agent reviewed integration and maintained documentation/Full assertions. Existing uncommitted changes were retained.
+
+Slider probes now retain bounded private DOM context, remember focus theft even when authored handlers immediately return focus, use one DOM focus call, avoid locator-driven refocus and compare before cleanup. Values supplied by focus handlers are preserved without sending an arrow. Loss or incomplete cleanup stops later slider candidates. Native cleanup restores only the expected sampled value; custom inverse cleanup cannot conceal authored state changes. Temporary keyboard findings require successful cleanup. Native scroll cleanup now waits across two rendering opportunities before declaring restoration, publishing provisional warnings or returning focus; native event/microtask/direct-rAF fixtures preserve authored offsets, semantics, focus and document scrolling.
+
+Added 33 meaningful definitions: 15 slider ownership cases and 18 native-scroll cleanup cases, configured as 165 executions across five profiles. No guide status changed; 110 topics retain obligations, not 110 missing tests. Other widget ownership and arbitrary delayed/nested application work remain automatable follow-ups; real device/AT, sandbox business workflows and private-access security obligations remain open.
+
+
+Final validation and accounting: the initial 90 native-scroll cases passed; the first four-file regression had 558/570 successes, 10 double-focus assertions and two existing Desktop Chrome timeouts. One DOM focus call corrected the double-focus issue; 225 selected five-profile cases then passed, including both timeout cases at unchanged limits. A final review added native/custom focus-supplied-value guards, after which all 215 widgets/combined cases passed. The union covers 580 distinct fixture executions (330 table, 205 widgets, 35 probe guards, 10 integration), including all 165 new executions. Repeated cases are not added to that union. Timeout causes remain unestablished.
+
+[Implementation, rule IDs and local limits](MODERN-WEB.md#switch-ownership-and-conditional-reversal--2026-11-22) · [Validation record](TESTS.md#switch-ownership-and-conditional-reversal--2026-11-22). The production worker owned the switch helper/widgets wiring; the fixture worker owned a new switch-ownership spec. The main agent retained shared fixtures/Full assertions/docs, reviewed the actual diffs and added the later-candidate repurposing regression. Previous uncommitted work remains intact.
+
+Switch sampling now retains bounded private ownership before actions, uses one DOM focus call and global Space delivery, and remembers focus theft even when the site returns focus immediately. Authored state changes on focus or between rendering checkpoints are preserved. Later repurposed candidates are rejected before focus; losing ownership/dependency stops later samples. Two-key keyboard evidence is separate from native conditional DOM cleanup; custom failed inverse never fabricates ARIA state. No business events are emitted by native fallback and no application-reset/persistence claim is made.
+
+The batch adds 35 definitions / 175 configured executions across five profiles. The current inventory is 685 definitions in 36 files / 3425 configured executions, not a whole-matrix pass. Guide totals and advisory rule IDs stay unchanged. Other widget ownership, more async/business contracts, device/AT and private-access obligations remain open; 110 guide topics with remaining obligations are not 110 missing tests.
+
+
+Final review closed a newly introduced false-name boundary: oversized text/custom content is now naming-unverified rather than a missing-name warning, while a definite ARIA name still wins. Three meaningful regressions cover those contracts. Initial validation: 515/520 fixture successes with five unsafe-submitter reason mismatches; the compatibility correction passed all five affected profiles. The first Full attempt stopped after 11/12 Shopify scenarios on a Mobile Chrome search timeout; WooCommerce and platform attachment validation did not complete. A later three-file attempt had 385/390 successes and five timeouts in mixed existing/new cases. System power logs show overlapping Sleep/DarkWake periods; this is not proof of a unique cause for every timeout. No carousel code, timeout or retry setting was changed.
+
+Final three-file validation passed 390/390 sequentially with a temporary command-scoped wake assertion. Combined with unchanged checkbox/probe validations, the union covers 535 distinct fixture executions (175 switch ownership, 205 widgets, 110 checkbox ownership, 35 probe guards and 10 integration). Repeated cases and the initial incomplete Full attempt are not added. CSS rebuilt; desktop native/mobile custom switch screenshots were inspected.
+
+## Historical dependency handoff — 2026-11-18
+
+The historical handoff for [PR #29](https://github.com/MrGKanev/e-commerce-tester/pull/29) recorded a dev-only picomatch advisory, GHSA-fc5q-39xc-vjpf, and a TypeScript/typescript-eslint peer-version constraint. Those observations were time-specific; recheck current versions and advisories rather than applying the old snapshot.

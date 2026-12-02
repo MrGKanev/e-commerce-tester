@@ -1,6 +1,6 @@
 # Running tests
 
-All project execution and manual reproductions use Docker with this repository's Dockerfile and Docker's selected native architecture. Package commands in this document run inside the container, never directly in host Node/pnpm. Use the isolated `checks` service for owned fixture validation (`docker compose run --build --rm -T checks pnpm check`) and `e2e`/managed services for authorized store runs. Rebuild after source changes. If Docker is unavailable, validation is blocked; host execution is not a fallback. The host may run `pnpm check:local`/`check:pr` only as Docker/report controllers.
+All project execution and manual reproductions use Docker with this repository's Dockerfile and Docker's selected architecture, normally native to the Docker host. A remote Docker host or explicit Docker platform override can change that selection. Package commands in this document run inside the container, never directly in host Node/pnpm. Use the isolated `checks` service for owned fixture validation (`docker compose run --build --rm -T checks pnpm check`) and `e2e`/managed services for authorized store runs. Rebuild after source changes. If Docker is unavailable, validation is blocked; host execution is not a fallback. The host may run `pnpm check:local`/`check:pr` only as Docker/report controllers.
 
 [Back to README](../README.md) · [Configuration](CONFIGURATION.md)
 

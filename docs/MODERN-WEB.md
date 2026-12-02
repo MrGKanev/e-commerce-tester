@@ -24,9 +24,9 @@ To repeat the comparison, run `pnpm guidance:sync` and `pnpm --silent guidance l
 
 For a reproducible file-change review, clone/fetch the upstream Git repository as guidance tooling, then substitute its path and two reviewed commit IDs in `git -C /path/to/modern-web-guidance diff --name-status --no-renames -z OLD_COMMIT NEW_COMMIT -- skills/modern-web-guidance/guides > /tmp/ecommerce-mwg-changes.z`. Run `docker compose run --build --rm -T -v /tmp/ecommerce-mwg-changes.z:/tmp/upstream-changes.z:ro checks node scripts/modern-web-changes.js /tmp/upstream-changes.z`. The JSON report lists added, modified and removed guide files with current local statuses; `Unmapped` can also mean a supporting file outside the CLI catalog. Renames intentionally appear as removal plus addition, pending review. Compare actual content with `git diff` and retain the commit pair in the review record: a changed file does not establish a meaningful requirement change, and the script neither updates classifications nor contacts upstream. The focused parser tests run inside Docker with `node --test scripts/modern-web-changes.test.js`.
 
-Stabilization priority (2026-11-26): [release gates](MODERN-WEB-REVIEW.md#stable-release-boundary--2026-11-26) and [Linux textarea fixture calibration](TESTS.md#stable-release-calibration--2026-11-26). This changes fixture line-height only; production rules, thresholds, severities and guide status remain unchanged.
+Historical stabilization (2026-11-26): [release gates](TESTS.md#stable-release-boundary--2026-11-26) and [Linux textarea fixture calibration](TESTS.md#stable-release-calibration--2026-11-26). This changed fixture line-height only; production rules, thresholds, severities and guide status remained unchanged.
 
-Current follow-up: [native details ownership/widget continuation](#native-details-ownership-and-widget-continuation--2026-11-22), with the [current inventory and review](MODERN-WEB-REVIEW.md).
+Follow-up: [native details ownership/widget continuation](#native-details-ownership-and-widget-continuation--2026-11-22), with its [historical review](TESTS.md#historical-modern-web-review--2026-11-22).
 
 ## Current handoff — 2026-11-18
 
@@ -35,7 +35,7 @@ Current follow-up: [native details ownership/widget continuation](#native-detail
 - **Current coverage:** 210 catalog IDs: 1 Covered, 63 Partial, 49 Pending and 97 Not applicable. Partial is not complete: 112 guide topics still have pending or partial obligations. See the December 1 catalog review above.
 - **Prior full-batch validation:** 500 Modern Web fixtures across five browser projects, 24 actual production-entry scenarios with seven evidence families, 40 claims scenarios, 99 unit tests, typecheck/lint, CSS build and the complete local acceptance chain passed. The newer composite/disclosure batch and its validation are recorded below. The prior dependency batch also verified frozen installation. Desktop/mobile fixture screenshots were inspected. No live stores were contacted.
 - **Dependencies and limits:** dependency/toolchain refresh, grouped Dependabot updates, the supported TypeScript 6.0.3 constraint and the unpublished picomatch fix are recorded in [TESTS.md](TESTS.md#toolchain-refresh--2026-11-18). Docker tag availability was checked; no local Docker image build was executed.
-- **Latest local review:** [implementation priorities, source rationale and test inventory](MODERN-WEB-REVIEW.md); the dated handoff/remote links above are historical, not a fresh remote-status check.
+- **Historical review:** [implementation priorities, source rationale and test inventory](TESTS.md#historical-modern-web-review--2026-11-22); the dated handoff/remote links above are historical, not a fresh remote-status check.
 - **Resume here:** use the [remaining implementation order](#suggested-implementation-order), then the exact per-guide gaps in the [complete matrix](#complete-catalog-mapping). Re-read existing assertions before implementing a missing topic or changing its status; do not count guidance installation, generic axe or fixture presence as complete coverage.
 
 ## Bounded table-span occupancy — 2026-11-20
@@ -135,7 +135,7 @@ Validation: all 65 new ownership cases and all 45 existing probe/combined-integr
 
 ## Prioritized review, table scrolling and reporting URLs — 2026-11-19
 
-The [implementation/test review](MODERN-WEB-REVIEW.md) separates useful safe automatic work from feature/sandbox, private-access and real-device/AT obligations. It inventories the current passive, guarded-interaction, production-entry, privacy/baseline and local reporting test layers and records their exact limits. Source/why/how comments now accompany the Modern Web modules, CSP collector, security monitor and baseline/reporting fixtures; operational approval policy is explicitly distinguished from normative browser standards.
+The [implementation/test review](TESTS.md#historical-modern-web-review--2026-11-22) separates useful safe automatic work from feature/sandbox, private-access and real-device/AT obligations. It inventories the current passive, guarded-interaction, production-entry, privacy/baseline and local reporting test layers and records their exact limits. Source/why/how comments now accompany the Modern Web modules, CSP collector, security monitor and baseline/reporting fixtures; operational approval policy is explicitly distinguished from normative browser standards.
 
 | Rule ID | Source | Severity / observable contract |
 | --- | --- | --- |
@@ -226,20 +226,7 @@ Implemented on 2026-11-17, against upstream revision `64a6d708f5a43f2cd3fde5d4d7
 
 The passive inspector runs in **Full** (`43-modern-web.spec.ts`) for every configured inventory URL and in **Pages** on its existing document visit, including discovered inventory pages. Full/Modern Web additionally runs the guarded interaction and presentation probes described below; Pages stays passive. They support Shopify/WooCommerce and desktop/mobile projects. Full does not add discovered products to this suite; use Pages for those. Smoke remains unchanged. The control panel's existing Full and Pages selections include these checks.
 
-```bash
-# These commands visit the configured store.
-pnpm test:modern-web --site=my-store
-pnpm test:modern-web --site=my-store --project="Mobile Chrome"
-pnpm test:pages --site=my-store
-
-# Offline verification; no store requests.
-pnpm build:css
-pnpm test:modern-web:local
-pnpm test:pages:local
-
-# Additional engines, when installed locally (CI installs Chromium only).
-pnpm test:modern-web:local --project=Firefox --project=WebKit --project="Mobile WebKit"
-```
+For authorized store runs, use `test:modern-web` or `test:pages` as described in [Running tests](RUNNING.md). For owned fixture validation, including the additional Firefox and WebKit profiles, use the Docker commands in [Contributing](CONTRIBUTING.md#validation). The hosted CI job runs quick checks and CSS build; the full browser packages run in local Docker.
 
 ## Script and payment monitoring — 2026-11-18
 
@@ -908,7 +895,7 @@ No clicks, Enter/Space activations or destinations are invoked. Existing network
 
 Evidence records structural selectors and state booleans, never menu/command labels, target URL values or submitted data. The registry remains advisory and both guide topics remain Partial: complete pair/boundary coverage, diagonal submenu paths, more levels, window-focus lifecycle, vertical/root-focus menu opening, command feedback/announcements, arbitrary hover-only UI and actual device/AT operation are still open. Totals remain **1 Covered / 61 Partial / 49 Pending / 98 Not applicable**. The actual production-entry fixture now requires nonempty keyboard switching evidence and fine-hover evidence where supported. Validation is recorded in TESTS.md. No live stores were contacted.
 
-Security research follow-up: [third-party compromise monitoring plan](THIRD-PARTY-SECURITY-PLAN.md) records verified incident/platform boundaries, existing inventory gaps and proposed script-content/outbound/payment contracts. This advisory research adds no executable rules and changes no catalog coverage status.
+Security research follow-up: [third-party compromise monitoring plan](SECURITY-MONITORING.md#incident-and-platform-boundaries) records verified incident/platform boundaries, existing inventory gaps and proposed script-content/outbound/payment contracts. This advisory research adds no executable rules and changes no catalog coverage status.
 
 Validation for adjacent menubar switching: all 70 new fixture cases passed across the five browser projects, plus all 374 desktop/mobile Modern Web regressions, 24 actual production-entry scenarios, Pages integration and `pnpm check` (99 unit tests, typecheck/lint/toolchain/coverage metadata). Exact offline equality with the refreshed 209-ID catalog passed. Desktop/mobile native-popover screenshots were inspected. The production-entry assertion selects its retained standalone submenu contract by structural selector rather than array order now that menubar menus precede it. Full acceptance was not repeated, and no live stores were contacted.
 
