@@ -13,6 +13,18 @@ export async function auditModernWebProbes(
   testInfo: TestInfo,
   isolation: Awaited<ReturnType<typeof prepareInteractionProbe>>,
 ) {
+  async function probe<T>(name: string, action: () => Promise<T>): Promise<T> {
+    try {
+      return await test.step(`Modern Web: ${name}`, action, { timeout: 30_000 });
+    } catch (error) {
+      if (error instanceof Error && error.name === 'TimeoutError')
+        testInfo.annotations.push({
+          type: 'unverified',
+          description: `Modern Web ${name} did not complete within its time limit; later probes were not run`,
+        });
+      throw error;
+    }
+  }
   if (!(await isolation.freeze())) {
     testInfo.annotations.push({
       type: 'unverified',
@@ -34,37 +46,39 @@ export async function auditModernWebProbes(
 
     return;
   }
-  const dialogScroll = await inspectDialogScroll(page);
+  // Playwright records each step's duration independently of the store verdict.
+  // Keeping the probes sequential preserves their existing isolation and cleanup.
+  const dialogScroll = await probe('dialog scrolling', () => inspectDialogScroll(page));
   Object.assign(dialogScroll.coverage, isolation.counts(), {
     networkDependentStatesUnverified:
       isolation.counts().blockedRequests > 0 || isolation.counts().blockedSockets > 0,
   });
   await attachModernWeb(dialogScroll, testInfo, 'modern-web-dialog-scroll');
-  const interactions = await inspectInteractions(page);
+  const interactions = await probe('form interactions', () => inspectInteractions(page));
   Object.assign(interactions.coverage, isolation.counts(), {
     networkDependentStatesUnverified:
       isolation.counts().blockedRequests > 0 || isolation.counts().blockedSockets > 0,
   });
   await attachModernWeb(interactions, testInfo, 'modern-web-interactions');
-  const widgets = await inspectWidgets(page);
+  const widgets = await probe('widgets', () => inspectWidgets(page));
   Object.assign(widgets.coverage, isolation.counts(), {
     networkDependentStatesUnverified:
       isolation.counts().blockedRequests > 0 || isolation.counts().blockedSockets > 0,
   });
   await attachModernWeb(widgets, testInfo, 'modern-web-widgets');
-  const carousels = await inspectCarousels(page);
+  const carousels = await probe('carousels', () => inspectCarousels(page));
   Object.assign(carousels.coverage, isolation.counts(), {
     networkDependentStatesUnverified:
       isolation.counts().blockedRequests > 0 || isolation.counts().blockedSockets > 0,
   });
   await attachModernWeb(carousels, testInfo, 'modern-web-carousel');
-  const tooltips = await inspectTooltips(page);
+  const tooltips = await probe('tooltips', () => inspectTooltips(page));
   Object.assign(tooltips.coverage, isolation.counts(), {
     networkDependentStatesUnverified:
       isolation.counts().blockedRequests > 0 || isolation.counts().blockedSockets > 0,
   });
   await attachModernWeb(tooltips, testInfo, 'modern-web-tooltips');
-  const presentation = await inspectPresentation(page);
+  const presentation = await probe('presentation', () => inspectPresentation(page));
   Object.assign(presentation.coverage, isolation.counts(), {
     networkDependentStatesUnverified:
       isolation.counts().blockedRequests > 0 || isolation.counts().blockedSockets > 0,

@@ -12,6 +12,8 @@ if (!batchInventory) {
       `modern web — ${entry.type}: ${new URL(entry.url).pathname}${new URL(entry.url).search}`,
       { tag: ['@full', '@modern-web'] },
       async ({ page }, testInfo) => {
+        // One visit contains several independently bounded probe groups.
+        test.setTimeout(240_000);
         const isolation = await prepareInteractionProbe(page);
         const response = await page.goto(entry.url, { waitUntil: 'domcontentloaded' });
         expect(response?.status(), 'Modern Web page must load').toBeLessThan(400);
