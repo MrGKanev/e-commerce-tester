@@ -1,6 +1,7 @@
 import { test, expect } from '../tests/fixtures';
 import { prepareInteractionProbe, inspectInteractions } from '../tests/modern-web-interactions';
 import { inspectFormPurposes } from '../tests/modern-web-forms';
+import { inspectModernWeb, attachModernWeb } from '../tests/modern-web';
 
 const url = 'http://127.0.0.1:45996/forms';
 const fixture = (body: string, script = '') =>
@@ -72,6 +73,63 @@ test('absent form features do not create compliance claims or findings', async (
     newPasswordControls: 0,
     autofillBehaviorVerified: false,
   });
+});
+
+test('autocomplete token order uses calibrated browser parsing without exposing field values', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/*', route => { requests++; return route.fulfill({ contentType: 'text/html', body: fixture(`
+    <form><label>Address<input id="bad-address" name="address1" autocomplete="billing shipping address-line1" value="private-address"></label>
+    <label>Correct address<input id="good-address" name="address1" autocomplete="section-home shipping address-line1"></label>
+    <label>Identifier<input id="bad-user" type="email" autocomplete="username bogus" value="private-email"></label>
+    <label>Correct identifier<input id="good-user" type="email" autocomplete="section-login username webauthn"></label>
+    <label>Password<input id="bad-password" type="password" autocomplete="new-password bogus" value="private-password"></label>
+    <input id="disabled" disabled autocomplete="username bogus"><input id="readonly" readonly autocomplete="username bogus">
+    <input id="hidden" hidden autocomplete="username bogus"><div inert><input id="inert" autocomplete="username bogus"></div></form>`) }); });
+  await page.goto(url);
+  const before = await page.locator('body').innerHTML();
+  const support = await page.evaluate(() => {
+    const address = document.createElement('input');
+    address.autocomplete = 'section-audit shipping address-line1';
+    const user = document.createElement('input'); user.type = 'email'; user.autocomplete = 'section-audit username';
+    const password = document.createElement('input'); password.type = 'password'; password.autocomplete = 'section-audit new-password';
+    return { address: Boolean(address.autocomplete), user: Boolean(user.autocomplete), password: Boolean(password.autocomplete) };
+  });
+  const report = await inspectFormPurposes(page);
+  const tokenFindings = report.findings.filter(finding => finding.rule === 'form-autocomplete-token-list');
+  const selectors = tokenFindings.map(finding => finding.selector);
+  expect(selectors.includes('#bad-address')).toBe(support.address);
+  expect(selectors.includes('#bad-user')).toBe(support.user);
+  expect(selectors.includes('#bad-password')).toBe(support.password);
+  expect(selectors).not.toContain('#good-address');
+  expect(selectors).not.toContain('#good-user');
+  for (const id of ['disabled', 'readonly', 'hidden', 'inert']) expect(selectors).not.toContain(`#${id}`);
+  expect(tokenFindings.every(finding => finding.severity === 'warning')).toBe(true);
+  expect(JSON.stringify(report)).not.toMatch(/private-address|private-email|private-password/);
+  expect(await page.locator('body').innerHTML()).toBe(before);
+  expect(requests).toBe(1);
+});
+
+test('autocomplete token inspection reports its bounded control sample', async ({ page }) => {
+  const inputs = Array.from({ length: 200 }, () => '<input autocomplete="email">').join('');
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: fixture(`${inputs}<input id="after-limit" autocomplete="username bogus">`) }));
+  await page.goto(url);
+  const report = await inspectFormPurposes(page);
+  expect(report.coverage.autocompleteTokenLists).toMatchObject({ limit: 200, truncated: true });
+  expect(report.findings.some(finding => finding.rule === 'form-autocomplete-token-list' && finding.selector === '#after-limit')).toBe(false);
+});
+
+test('autocomplete observations reach the shared Modern Web attachment', async ({ page }, info) => {
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: fixture('<label>Address<input id="address" name="address1" autocomplete="billing shipping address-line1" value="private-address"></label>') }));
+  await page.goto(url);
+  const report = await inspectModernWeb(page);
+  await attachModernWeb(report, info);
+  const evidence = JSON.parse(info.attachments.find(item => item.name === 'modern-web.json')!.body!.toString());
+  expect(evidence.formPurposes.autocompleteTokenLists.limit).toBe(200);
+  expect(evidence.formPurposes.autocompleteTokenLists.invalid).toBe(report.findings.filter(item => item.rule === 'form-autocomplete-token-list').length);
+  if (evidence.formPurposes.autocompleteTokenLists.checked) {
+    expect(evidence.findings).toEqual(expect.arrayContaining([expect.objectContaining({ rule: 'form-autocomplete-token-list', severity: 'warning' })]));
+  } else expect(evidence.formPurposes.autocompleteTokenLists.unverified).toBe(1);
+  expect(JSON.stringify(evidence)).not.toContain('private-address');
 });
 
 test('required select rejects placeholder, clears error, observes delayed announcements and restores selection @modern-smoke', async ({

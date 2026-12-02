@@ -75,7 +75,7 @@ test('records Retry-After and blocks requests after HTTP 429', async ({ browser,
     await paceContext(context);
     const page = await context.newPage();
     await expect(page.goto(origin)).rejects.toThrow();
-    expect(requests.length).toBe(count);
+    expect(requests).toHaveLength(count);
   } finally {
     await context.close();
   }

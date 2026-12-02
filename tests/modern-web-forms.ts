@@ -97,7 +97,42 @@ export async function inspectFormPurposes(page: Page) {
         ),
     );
     let addressControls = 0;
+    let autocompleteChecked = 0;
+    let autocompleteInvalid = 0;
+    let autocompleteUnverified = 0;
     const purposes: Array<Record<string, unknown>> = [];
+    // The IDL value exposes token parsing, but support differs across engines.
+    // Calibrate the exact control type and optional WebAuthn suffix first; an
+    // unsupported grammar is unknown, never a storefront warning.
+    for (const control of controls.slice(0, 200)) {
+      const authored = tokens(control);
+      const addressHint = authored.find(token => addressPurposes.includes(token));
+      const authenticationHint = authored.find(token => ['username', 'new-password', 'current-password'].includes(token));
+      const hint = authenticationHint || addressHint;
+      if (!hint || !control.getAttribute('autocomplete')?.trim()) continue;
+      const sample = document.createElement(control.localName) as HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+      if (sample instanceof HTMLInputElement && control instanceof HTMLInputElement) sample.type = control.type;
+      const suffix = authored.includes('webauthn') ? ' webauthn' : '';
+      const calibration = authenticationHint
+        ? `section-audit ${authenticationHint}${suffix}`
+        : `section-audit shipping ${addressHint}${suffix}`;
+      sample.setAttribute('autocomplete', calibration);
+      if (sample.autocomplete !== calibration) {
+        autocompleteUnverified++;
+        continue;
+      }
+      autocompleteChecked++;
+      if (!control.autocomplete) {
+        autocompleteInvalid++;
+        add(
+          'form-autocomplete-token-list',
+          'forms',
+          control,
+          { hint, browserRejectedTokenList: true, grammarCalibrationPassed: true, autofillBehaviorVerified: false },
+          'Review the complete autocomplete token order for this field; a recognizable token alone does not establish that the browser accepts the list.',
+        );
+      }
+    }
     for (const control of controls) {
       const authored = tokens(control);
       const normalized = control.name
@@ -196,6 +231,7 @@ export async function inspectFormPurposes(page: Page) {
       coverage: {
         addressControls,
         newPasswordControls: newPasswords.length,
+        autocompleteTokenLists: { checked: autocompleteChecked, invalid: autocompleteInvalid, unverified: autocompleteUnverified, limit: 200, truncated: controls.length > 200 },
         autofillBehaviorVerified: false,
         purposes,
       },
