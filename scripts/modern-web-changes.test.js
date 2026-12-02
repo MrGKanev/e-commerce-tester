@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { reportChanges } = require('./modern-web-changes');
+const { reportChanges, renderMarkdown } = require('./modern-web-changes');
 
 const matrix = '| [`menu`](https://example.test/menu.md) | Partial | evidence | gap | P2 |\n';
 const prefix = 'skills/modern-web-guidance/guides/ui-components/';
@@ -24,4 +24,13 @@ test('rejects malformed or rename-enabled diffs and ambiguous matrices', () => {
 test('accepts empty diffs and ignores non-guide files', () => {
   assert.deepEqual(reportChanges('', matrix), []);
   assert.deepEqual(reportChanges('M\0README.md\0', matrix), []);
+});
+
+test('markdown review joins local evidence and gaps without claiming review or a known version', () => {
+  const changes = reportChanges(`M\0${prefix}menu.md\0A\0${prefix}new.md\0`, matrix);
+  const report = renderMarkdown(changes, matrix, 'old', 'new');
+  assert.match(report, /`old` → `new`/);
+  assert.match(report, /\| menu \| modified \| Partial \| P2 \| Unknown \| evidence \| gap \| Pending manual review \|/);
+  assert.match(report, /\| new \| added \| Unmapped \| — \| Unknown \| Not mapped \| Determine scope and disposition \| Pending manual review \|/);
+  assert.match(renderMarkdown([], matrix, 'a', 'b'), /No guide file changes/);
 });

@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { parseMatrix, validateReviews, renderInventory } = require('./modern-web-reviews');
 
 const STATUSES = ['Covered', 'Partial', 'Pending', 'Not applicable'];
 
@@ -135,6 +136,13 @@ function validateModernWebCoverage({ modernWeb, testsReference, repositoryRoot, 
 
 function main(argv = process.argv.slice(2)) {
   const repositoryRoot = path.resolve(__dirname, '..');
+  const matrix = fs.readFileSync(path.join(repositoryRoot, 'docs/MODERN-WEB.md'), 'utf8');
+  const reviews = JSON.parse(fs.readFileSync(path.join(repositoryRoot, 'docs/modern-web-reviews.json'), 'utf8'));
+  const rows = parseMatrix(matrix);
+  const validatedReviews = validateReviews(reviews, rows);
+  const inventory = fs.readFileSync(path.join(repositoryRoot, 'docs/modern-web-review-inventory.md'), 'utf8');
+  if (inventory !== renderInventory(rows, validatedReviews))
+    throw new Error('Modern Web review inventory is stale; regenerate it using the command in docs/MODERN-WEB.md');
   let catalog;
   if (argv.length) {
     if (argv.length !== 2 || argv[0] !== '--catalog')
@@ -144,7 +152,7 @@ function main(argv = process.argv.slice(2)) {
     catalog = JSON.parse(fs.readFileSync(path.resolve(argv[1]), 'utf8'));
   }
   const result = validateModernWebCoverage({
-    modernWeb: fs.readFileSync(path.join(repositoryRoot, 'docs/MODERN-WEB.md'), 'utf8'),
+    modernWeb: matrix,
     testsReference: fs.readFileSync(path.join(repositoryRoot, 'docs/TESTS.md'), 'utf8'),
     repositoryRoot,
     catalog,

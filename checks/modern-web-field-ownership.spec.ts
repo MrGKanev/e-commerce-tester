@@ -4,6 +4,33 @@
 import { test, expect } from '../tests/fixtures';
 import { inspectInteractions, prepareInteractionProbe } from '../tests/modern-web-interactions';
 
+for (const announces of [true, false]) {
+  test(`required field blur records redacted live-region changes: ${announces}`, async ({ page }) => {
+    await page.route('**/*', route => route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html lang="en"><title>Field feedback</title><body>
+        <form><label for="field">Email</label><input id="field" type="email" required>
+        <button type="button">Next</button><div id="announcer" aria-live="polite"></div></form>
+        <script>document.getElementById('field').addEventListener('blur', () => {
+          if (${announces}) setTimeout(() => document.getElementById('announcer').textContent = 'private-announcement', 100);
+        });</script></body></html>`,
+    }));
+    const guard = await prepareInteractionProbe(page);
+    await page.goto('http://127.0.0.1:45996/field-ownership');
+    await guard.freeze();
+    const report = await inspectInteractions(page);
+    const entry = report.coverage.fields[0];
+    expect(entry).toMatchObject({ status: 'observed', announcementWindowMs: 600, speechVerified: false,
+      announcementCausalityVerified: false, restoration: { status: 'restored' } });
+    if (announces) expect(entry.liveRegionObservations).toEqual(expect.arrayContaining([
+      expect.objectContaining({ politeness: 'polite', textPresent: true }),
+    ]));
+    else expect(entry.liveRegionObservations).toEqual([]);
+    expect(JSON.stringify(report)).not.toContain('private-announcement');
+    await expect(page.locator('#field')).toHaveValue('');
+  });
+}
+
 for (const scenario of [
   'ordinary',
   'prefilled',

@@ -2,6 +2,40 @@
 
 [Back to README](../README.md) · [Test reference](TESTS.md) · [Reports](REPORTS.md)
 
+## Tracking guidance versions and implementation
+
+| Item | Last recorded value | What it establishes |
+| --- | --- | --- |
+| Installed guidance skill | `2026_11_26-0b45137d`, recorded 2026-12-01 | Version observed during that sync; later syncs may install a different version. |
+| Guidance CLI | `1.0.2`, recorded 2026-12-01 | CLI used for that catalog review; `@latest` is not pinned. |
+| Catalog | 210 guides; 1 Covered / 63 Partial / 49 Pending / 97 Not applicable | Mapping recorded here, not a claim that every requirement was implemented. |
+| Upstream commits | Initial rule registry reviewed against `64a6d708f5a43f2cd3fde5d4d7db3905ba1bdf65`; later catalog change `3e2df63c009d8c11b98203c395cbeeb65ec431fb` | Separate historical review points, not proof that all guides or all implementation were reviewed at either commit. |
+| Per-guide version | [Review records](modern-web-reviews.json); unrecorded guides are unknown | Record a full upstream commit, date and decision after a real review. Do not infer a review revision from the catalog snapshot or installed skill version. |
+
+The [complete matrix](#complete-catalog-mapping) is the authoritative per-guide table: status, implementation/fixture links, remaining work and priority. The [rule registry](#implemented-rule-registry) supplies rule-level detail. Git history and run metadata identify the tester revision; they do not prove which upstream content was reviewed.
+
+The [per-guide review inventory](modern-web-review-inventory.md) combines the matrix and review records. Regenerate it after either changes (save it under `docs/` so relative evidence links work):
+
+```sh
+docker compose --progress quiet run --build --rm -T checks node scripts/modern-web-changes.js --inventory > docs/modern-web-review-inventory.md
+```
+
+The generated inventory is a snapshot, not an additional source of truth; `pnpm check` rejects a stale snapshot. To record a completed individual review, add or update an entry under `reviews` in [modern-web-reviews.json](modern-web-reviews.json), using the exact guide ID from the matrix, the verified full 40-character upstream commit, an ISO date and a concise decision, for example:
+
+```json
+{ "reviews": { "GUIDE-ID": { "revision": "0123456789abcdef0123456789abcdef01234567", "date": "2026-12-02", "decision": "Reviewed changes; existing partial coverage remains appropriate." } } }
+```
+
+This example is illustrative, not a recorded review. One record holds the most recent review per guide; retain earlier decisions in Git history or dated update reports. `pnpm check` rejects unknown IDs, incomplete records, invalid dates and non-full commit hashes. It validates structure, not whether the commit exists or the review actually happened. A recorded review does not certify complete coverage or establish that a guide is unchanged at a newer upstream revision.
+
+For an update, sync the skill, record its displayed version and the CLI version, compare catalog IDs, and compare the actual upstream guide files between two known commits as described below. Save a Markdown review table next to this file with:
+
+```sh
+docker compose --progress quiet run --build --rm -T -v /tmp/ecommerce-mwg-changes.z:/tmp/upstream-changes.z:ro checks node scripts/modern-web-changes.js /tmp/upstream-changes.z --markdown OLD_COMMIT NEW_COMMIT > docs/modern-web-update-review-YYYY-MM-DD.md
+```
+
+Replace the commit and date placeholders with the actual comparison endpoints and a new filename; retain previous review tables. The table joins each changed file with its current local status, last recorded review revision, evidence, gap and priority. Its review column starts as pending even when an older review is recorded; manually inspect the diff, update implementation/tests and the matrix as needed, record the actual reviewed commit, decision and date in the review records, and retain validation in the dated report. The command accepts operator-supplied labels and does not verify their identity, fetch commits, prove installation, or mark any item reviewed. A file change alone does not imply a semantic change. Saving the table in `docs/` keeps its existing relative evidence links valid. Unchanged files are absent, and a guide's last reviewed version remains unknown until independently established.
+
 ## Browser-calibrated autocomplete token lists — 2026-12-01
 
 The passive form-purpose inspector adds advisory `form-autocomplete-token-list` (`forms`): among at most 200 visible editable native controls, those with an authored address or authentication purpose token are checked for whether the current browser exposes the complete autocomplete token list through its IDL property. Before interpreting an empty result, it tests a detached control of the same kind/type with a known-valid sectioned token list and the same optional WebAuthn suffix. If the calibration is not accepted, the sample is unverified rather than a warning. Coverage records checked, browser-rejected and unverified counts and truncation; warning evidence contains only a recognized purpose token and booleans, not field values or the complete authored string. The probe creates no live DOM elements, sends no requests, changes no field value and submits nothing. Source: refreshed [forms](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/forms/forms.md), [address](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/forms/autofill-address-form.md), and [sign-up](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/forms/autofill-sign-up-form.md) guidance. This checks current-browser token interpretation, not actual autofill, password-manager behavior, account purpose or an exhaustive validation of every future token. Firefox's pinned build did not expose the tested sectioned lists and is therefore unverified. Full and Pages use the existing passive evidence; statuses and totals remain unchanged.
@@ -507,7 +541,7 @@ Priorities are product judgments: **P1** = first actionable wave; **P2** = subse
 | Upstream guide | Status | Executable evidence | Remaining gap / exclusion reason | Priority |
 | --- | --- | --- | --- | --- |
 | [`accessibility`](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/accessibility.md) | Partial | [a11y-extras.ts](../tests/a11y-extras.ts), [a11y-dynamic.ts](../tests/a11y-dynamic.ts), [modern-web-interactions.ts](../tests/modern-web-interactions.ts), [modern-web-presentation.ts](../tests/modern-web-presentation.ts) | Added reverse modal focus, form error/correction and checkbox probes, two-theme naming/contrast and text resilience. Manual AT, complete shadow/iframe states and exhaustive interactions remain. | P1 |
-| [`accessible-error-announcement`](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md) | Partial | [modern-web-interactions.ts](../tests/modern-web-interactions.ts), [modern-web.ts](../tests/modern-web.ts), [modern-web-probes.spec.ts](../checks/modern-web-probes.spec.ts) | Previously omitted existing coverage: initial/blur/native-invalid/corrected state snapshots, premature/stale aria-invalid and referenced error text. Required-select probes now also record redacted existing live-region mutations for 600 ms. Hidden error announcement, general field live-region timing, failed-submit focus/summary and actual screen-reader speech remain unverified. | P1 |
+| [`accessible-error-announcement`](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md) | Partial | [modern-web-interactions.ts](../tests/modern-web-interactions.ts), [modern-web.ts](../tests/modern-web.ts), [field fixtures](../checks/modern-web-field-ownership.spec.ts), [modern-web-probes.spec.ts](../checks/modern-web-probes.spec.ts) | Initial/blur/native-invalid/corrected state snapshots, premature/stale aria-invalid and referenced error text. Empty required text fields and required selects record redacted live-region mutations during a bounded 600 ms wait; the field window follows invalid blur. Hidden error announcement, longer delays, failed-submit focus/summary and actual screen-reader speech remain unverified. | P1 |
 | [`accessible-generated-content`](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/accessible-generated-content.md) | Partial | [modern-web-resilience.ts](../tests/modern-web-resilience.ts), [modern-web-resilience.spec.ts](../checks/modern-web-resilience.spec.ts) | Textual pseudo-content-only action labels and generated alt duplicating DOM labels are sampled without copying content/URLs. CSSOM/computed serialization, AT speech, counter/icon intent, dynamic states and shadow/iframe content remain unverified. | P2 |
 | [`respect-os-text-scale`](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/respect-os-text-scale.md) | Pending | None credited | Exercise supported OS/browser text-scale overrides and verify content, focus and layout remain usable. | P2 |
 

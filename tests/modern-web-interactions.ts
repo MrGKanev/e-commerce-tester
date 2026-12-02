@@ -162,8 +162,39 @@ export async function inspectInteractions(page: Page) {
         );
       await fillOwned(initial.type === 'email' ? 'not-an-email' : 'x');
       await fillOwned('');
-      await control.press('Tab', { timeout: 1500 });
-      await assertOwned();
+      // Observe blur feedback for a bounded window without retaining announcement text.
+      const announcements = await control.evaluateHandle(() => {
+        const started = performance.now();
+        const changes: Array<{ elapsedMs: number; politeness: string; textPresent: boolean }> = [];
+        const observer = new MutationObserver(records => {
+          for (const record of records) {
+            const target = record.target instanceof Element ? record.target : record.target.parentElement;
+            const region = target?.closest('[aria-live], [role="status"], [role="alert"]');
+            if (!region || changes.length >= 20) continue;
+            const politeness = region.getAttribute('aria-live') ||
+              (region.getAttribute('role') === 'alert' ? 'assertive' : 'polite');
+            if (!['polite', 'assertive'].includes(politeness)) continue;
+            changes.push({ elapsedMs: Math.round(performance.now() - started), politeness, textPresent: Boolean(region.textContent?.trim()) });
+          }
+        });
+        observer.observe(document.documentElement, { subtree: true, childList: true, characterData: true });
+        return { changes, stop: () => observer.disconnect() };
+      });
+      try {
+        await control.press('Tab', { timeout: 1500 });
+        await assertOwned();
+        await control.evaluate(() => new Promise(resolve => setTimeout(resolve, 600)));
+        await assertOwned();
+        Object.assign(observation, {
+          liveRegionObservations: await announcements.evaluate(value => value.changes),
+          announcementWindowMs: 600,
+          speechVerified: false,
+          announcementCausalityVerified: false,
+        });
+      } finally {
+        await announcements.evaluate(value => value.stop()).catch(() => {});
+        await announcements.dispose();
+      }
       const blurred = await state();
       if (blurred.userInvalid && blurred.ariaInvalid !== 'true')
         add(

@@ -1,5 +1,11 @@
 # Test Cases
 
+## Required text field announcements
+
+The `accessible-error-announcement` guide is partially covered by observing live-region mutations after an empty required text field is blurred. The probe waits 600 ms, records at most 20 timings, politeness values and text-present booleans, and never records announcement text. The observation is diagnostic only: there is no new finding or severity, and neither a missing mutation nor a global mutation proves causality or screen-reader speech. Only the existing guarded empty-field sample is exercised (up to five fields), adding up to roughly three seconds of waiting; delayed changes beyond the window, inserted live-region content whose parent is outside the region, other field patterns and actual assistive technology remain unverified. Local fixtures cover a delayed announcement, no announcement, redaction and ownership/restoration. Source: [accessible error announcement guidance](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md); details and remaining work: [Modern Web matrix](MODERN-WEB.md).
+
+Docker validation: all 75 field fixture executions passed across five browser profiles. `pnpm check` passed, including 149 Node unit tests and one browser unit test. The complete Modern Web matrix and live stores were not run.
+
 ## Modern Web probe timing
 
 The standalone Modern Web page test records separate Playwright step durations for dialog scrolling, form interactions, widgets, carousels, tooltips and presentation. These are diagnostic wall-clock measurements, not storefront performance scores or thresholds. Groups run sequentially within the same quarantined visit; the test does not add navigations. Each active group has a 30-second limit and the standalone page test has a 240-second overall safety limit. A group timeout stops subsequent probes and fails the test; it must not be interpreted as a confirmed store defect or a complete audit. A larger or busier page can take longer. The shared inventory runner retains its own outer time limit, so an outer timeout can still interrupt these steps.
