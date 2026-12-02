@@ -67,7 +67,7 @@ async function main() {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const state = {
     commit, status: 'running', startedAt: new Date().toISOString(),
-    environment: `Docker Compose checks (project Dockerfile, linux/amd64); report controller: ${os.platform()} ${os.arch()}, Node.js ${process.version}`,
+    environment: `Docker Compose checks (project Dockerfile, Docker-selected platform); report controller: ${os.platform()} ${os.arch()}, Node.js ${process.version}`,
     checks: commands.map(command => ({ command, status: 'pending' })),
   };
   let commentUrl, child, interrupted;

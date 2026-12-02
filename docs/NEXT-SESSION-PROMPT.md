@@ -10,7 +10,7 @@ Continue implementing the remaining Modern Web storefront checks in `/Volumes/RO
 
 ## Start by recovering the actual state
 
-0. Before any tests, run `docker info`; if needed start Docker Desktop with `docker desktop start` and wait for readiness. All validation, isolated retries and runtime probes use the project Docker containers (`linux/amd64`). Use `docker compose run --build --rm -T checks pnpm <command>` for owned fixtures; there is no host Node/browser fallback. Keep the hosted CI quick; do not restore a full hosted browser matrix. Historical snapshots below do not establish Docker validation.
+0. Before any tests, run `docker info`; if needed start Docker Desktop with `docker desktop start` and wait for readiness. All validation, isolated retries and runtime probes use the project Docker containers on Docker's selected native architecture. Use `docker compose run --build --rm -T checks pnpm <command>` for owned fixtures; there is no host Node/browser fallback. Keep the hosted CI quick; do not restore a full hosted browser matrix. Historical snapshots below do not establish Docker validation.
 
 1. Read `AGENTS.md`, `docs/MODERN-WEB.md` (especially Current handoff, the complete matrix and Suggested implementation order) and `docs/TESTS.md`.
 2. Inspect Git status, branch, recent commits, PR #29 and its current CI. Preserve unrelated changes. Do not repeat completed actions or assume the PR is still open/unmerged.

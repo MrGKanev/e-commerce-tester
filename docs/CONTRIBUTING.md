@@ -16,7 +16,7 @@ cd e-commerce-tester
 docker compose --profile validation build checks
 ```
 
-Use Docker for every runtime check and reproduction, including unit tests and isolated retries. Runtime/validation services use `linux/amd64` and the pinned project Dockerfile. Its Playwright base image supplies the runtime Node version; `.nvmrc` is only for optional host report tooling, not an alternate test runtime. Host editing, Git/GitHub, guidance and report orchestration are allowed; host test/browser execution is not. If Docker is unavailable, start it or report validation as blocked without falling back to macOS/Windows. Do not restart an active user service to test changes.
+Use Docker for every runtime check and reproduction, including unit tests and isolated retries. Runtime/validation services use Docker's selected native architecture and the pinned project Dockerfile. Its Playwright base image supplies the runtime Node version; `.nvmrc` is only for optional host report tooling, not an alternate test runtime. Host editing, Git/GitHub, guidance and report orchestration are allowed; host test/browser execution is not. If Docker is unavailable, start it or report validation as blocked without falling back to macOS/Windows. Do not restart an active user service to test changes.
 
 ## Upstream web guidance
 
@@ -72,7 +72,7 @@ The working tree must be clean and the PR must already point to the local commit
 
 Raw logs, `result.json` and the exact published `report.md` remain under the ignored `reports/local-quality/<commit>-<timestamp>/` directory. Only the Markdown summary and bounded diagnostic tails are posted; screenshots/traces/full logs stay local. Tails use the shared heuristic privacy filter and HTML escaping, not a guarantee that arbitrary secrets are detectable. GitHub Actions publishes its separate quick-check summary, without requiring GitHub CLI credentials or claiming a developer-local browser pass.
 
-Node unit test files run sequentially in the canonical container so process/CLI fixtures do not starve each other during amd64 emulation; test deadlines and browser observation windows are unchanged. Unit tests also exercise the scheduler with stub runners: interval bounds, cooldowns, restart recovery, process shutdown, exclusive locks and start windows.
+Node unit test files run sequentially in the project container so process/CLI fixtures do not starve each other; test deadlines and browser observation windows are unchanged. Unit tests also exercise the scheduler with stub runners: interval bounds, cooldowns, restart recovery, process shutdown, exclusive locks and start windows.
 
 All package commands below are container commands: prefix focused runs with `docker compose run --build --rm -T checks`. Additional loopback acceptance checks:
 

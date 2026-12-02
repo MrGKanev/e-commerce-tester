@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     container:
       image: mcr.microsoft.com/playwright:v1.65.1-noble
-      options: --init --shm-size=1g --platform linux/amd64
+      options: --init --shm-size=1g
     env:
       VISUAL_ENVIRONMENT: playwright-1.65.1-noble
     steps:
@@ -38,7 +38,7 @@ jobs:
       - name: Verify canonical Docker runtime
         id: runtime
         run: |
-          node -e "if (!require('node:fs').existsSync('/.dockerenv') || process.platform !== 'linux' || process.arch !== 'x64') throw new Error('Checks require Docker linux/amd64'); console.log(process.version, process.platform, process.arch)"
+          node -e "if (!require('node:fs').existsSync('/.dockerenv') || process.platform !== 'linux') throw new Error('Checks require Docker on Linux'); console.log(process.version, process.platform, process.arch)"
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Types, lint, unit tests and metadata
@@ -60,7 +60,7 @@ jobs:
             echo
             printf 'Commit: %s\n\n' "$GITHUB_SHA"
             printf '| Check | Result |\n| --- | --- |\n'
-            printf '| Docker linux/amd64 | %s |\n' "$RUNTIME_RESULT"
+            printf '| Docker Linux (%s) | %s |\n' "$RUNNER_ARCH" "$RUNTIME_RESULT"
             printf '| Types, lint, unit tests, metadata | %s |\n' "$QUALITY_RESULT"
             printf '| CSS build | %s |\n\n' "$CSS_RESULT"
             echo 'Full browser acceptance and cross-browser suites run in local Docker with pnpm check:local.'

@@ -20,7 +20,7 @@ Use the panel to add stores, choose checks and schedules, pause stores and view 
 
 For later starts, run `./start.sh` from the checkout. It reuses a running panel without rebuilding or restarting it; `./start.sh --no-open` prints the address only. Apply code updates by rebuilding the service after active runs finish.
 
-All project execution and validation uses the pinned Playwright Docker environment on `linux/amd64`. Host Node/pnpm and GitHub CLI are optional report-controller tools only.
+All project execution and validation uses the pinned Playwright Docker environment on Docker's selected native architecture. Host Node/pnpm and GitHub CLI are optional report-controller tools only.
 
 ## Run from the CLI
 

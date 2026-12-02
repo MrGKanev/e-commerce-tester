@@ -1,6 +1,5 @@
 services:
   e2e:
-    platform: linux/amd64
     init: true
     shm_size: '1gb'
     build:
@@ -20,7 +19,6 @@ services:
 
   scheduler:
     profiles: [scheduled]
-    platform: linux/amd64
     build:
       context: .
       dockerfile: Dockerfile
@@ -50,7 +48,6 @@ services:
 
   control:
     profiles: [managed]
-    platform: linux/amd64
     build:
       context: .
       dockerfile: Dockerfile
@@ -81,7 +78,6 @@ services:
 
   checks:
     profiles: [validation]
-    platform: linux/amd64
     build:
       context: .
       dockerfile: Dockerfile
