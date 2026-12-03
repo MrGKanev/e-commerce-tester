@@ -18,6 +18,77 @@ const goodTabScript = (manual = false) => `<script>
   tabs.forEach((tab, index) => { tab.addEventListener('click', () => select(tab)); tab.addEventListener('keydown', event => { if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return; event.preventDefault(); const next = tabs[event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length]; next.focus(); ${manual ? '' : 'select(next);'} }); });
 </script>`;
 
+for (const trap of [false, true]) {
+  test(`tablist sequential traversal ${trap ? 'reports a blocked Tab' : 'leaves and returns'}`, async ({
+    page,
+  }) => {
+    await load(
+      page,
+      `<input aria-label="Before">${tabs}<input aria-label="After">${goodTabScript()}${
+        trap
+          ? `<script>document.querySelector('#tabs').addEventListener('keydown', event => { if (event.key === 'Tab') event.preventDefault(); });</script>`
+          : ''
+      }`,
+    );
+    const report = await inspectWidgets(page);
+    const observation = report.coverage.tabs[0] as { traversal: Record<string, unknown> };
+    expect(observation.traversal).toMatchObject(
+      trap
+        ? { status: 'observed', reentryAttempted: false }
+        : { status: 'observed', reentryAttempted: true, sequentialEntryObserved: true },
+    );
+    expect(report.findings.some(finding => finding.rule === 'widget-tabs-tab-exit')).toBe(trap);
+  });
+}
+
+test('tab traversal stops when focus is stolen and immediately returned', async ({ page }) => {
+  await load(
+    page,
+    `<input id="outside" aria-label="Outside">${tabs}<input aria-label="After">${goodTabScript()}
+    <script>document.querySelector('#tabs').addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      const current = document.activeElement;
+      document.querySelector('#outside').focus();
+      current.focus();
+    });</script>`,
+  );
+  const report = await inspectWidgets(page);
+  expect(report.coverage.tabs[0]).toMatchObject({
+    status: 'unverified',
+    traversal: {
+      status: 'unverified',
+      reason: 'focus-context-or-dependency-changed',
+    },
+  });
+  expect(report.findings.some(finding => finding.rule === 'widget-tabs-tab-exit')).toBe(false);
+  expect(report.coverage.continuation).toMatchObject({ status: 'stopped', stoppedAfter: 'tabs' });
+});
+
+test('tab traversal stops if the tab set changes during Tab', async ({ page }) => {
+  await load(
+    page,
+    `<input aria-label="Before">${tabs}<input aria-label="After">${goodTabScript()}
+    <script>document.querySelector('#tabs').addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      event.preventDefault();
+      const extra = document.createElement('button');
+      extra.type = 'button'; extra.setAttribute('role', 'tab'); extra.tabIndex = -1;
+      document.querySelector('#tabs').append(extra);
+    });</script>`,
+  );
+  const report = await inspectWidgets(page);
+  expect(report.coverage.tabs[0]).toMatchObject({
+    status: 'unverified',
+    traversal: {
+      status: 'unverified',
+      reason: 'focus-context-or-dependency-changed',
+    },
+  });
+  expect(report.findings.some(finding => finding.rule === 'widget-tabs-tab-exit')).toBe(false);
+  expect(report.coverage.continuation).toMatchObject({ status: 'stopped', stoppedAfter: 'tabs' });
+});
+
 async function load(page: Parameters<typeof prepareInteractionProbe>[0], body: string) {
   const guard = await prepareInteractionProbe(page);
   await page.route(url, route => route.fulfill({ contentType: 'text/html', body: fixture(body) }));
@@ -26,7 +97,9 @@ async function load(page: Parameters<typeof prepareInteractionProbe>[0], body: s
   return guard;
 }
 
-test('widget interactions reject an unfrozen page and absent optional widgets are explicit empty samples', async ({ page }) => {
+test('widget interactions reject an unfrozen page and absent optional widgets are explicit empty samples', async ({
+  page,
+}) => {
   await page.goto('about:blank');
   await expect(inspectWidgets(page)).rejects.toThrow('freeze()');
   await load(page, '<p>Ordinary page without optional widgets.</p>');
@@ -71,7 +144,9 @@ for (const manual of [false, true]) {
   });
 }
 
-test('broken declared widgets produce guide-specific advisories @modern-smoke', async ({ page }) => {
+test('broken declared widgets produce guide-specific advisories @modern-smoke', async ({
+  page,
+}) => {
   await load(
     page,
     `${tabs.replace('aria-label="Details"', '').replace('tabindex="-1"', 'tabindex="0"')}
@@ -96,7 +171,9 @@ test('broken declared widgets produce guide-specific advisories @modern-smoke', 
   expect(report.findings.every(finding => finding.severity === 'warning')).toBe(true);
 });
 
-test('custom switch and slider expose keyboard state and restore @modern-smoke', async ({ page }) => {
+test('custom switch and slider expose keyboard state and restore @modern-smoke', async ({
+  page,
+}) => {
   await load(
     page,
     `<button type="button" id="switch" role="switch" aria-checked="false" aria-label="Notifications">Toggle</button>

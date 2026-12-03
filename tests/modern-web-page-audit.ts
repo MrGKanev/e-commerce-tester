@@ -4,9 +4,11 @@ import { inspectDialogScroll } from './modern-web-dialog-scroll';
 import { inspectWidgets } from './modern-web-widgets';
 import type { Page, TestInfo } from '@playwright/test';
 import { test } from './fixtures';
-import { attachModernWeb } from './modern-web';
+import { attachModernWeb, safeAuditUrl } from './modern-web';
 import { prepareInteractionProbe, inspectInteractions } from './modern-web-interactions';
 import { inspectPresentation } from './modern-web-presentation';
+import { inspectDisclosureNavigation } from './modern-web-disclosure-nav';
+import { canContinueWidgetProbe } from './modern-web-probe-continuation';
 
 export async function auditModernWebProbes(
   page: Page,
@@ -84,4 +86,33 @@ export async function auditModernWebProbes(
       isolation.counts().blockedRequests > 0 || isolation.counts().blockedSockets > 0,
   });
   await attachModernWeb(presentation, testInfo, 'modern-web-presentation');
+  // This is the final active probe: an authored disclosure that cannot be
+  // safely closed must never be followed by another interaction on this page.
+  const canInspectNavigation =
+    canContinueWidgetProbe({
+      observations: [
+        ...interactions.coverage.fields,
+        ...interactions.coverage.selects,
+        ...interactions.coverage.checkboxes,
+      ],
+    }) &&
+    widgets.coverage.continuation.status === 'completed' &&
+    !carousels.coverage.stoppedAfterLoss &&
+    tooltips.coverage.continuationSafe !== false &&
+    isolation.counts().blockedRequests === 0 &&
+    isolation.counts().blockedSockets === 0;
+  const navigation = canInspectNavigation
+    ? await probe('navigation disclosure', () => inspectDisclosureNavigation(page))
+    : {
+        findings: [],
+        observations: [],
+        status: 'not-probed',
+        reason: 'earlier-probe-context-unverified',
+      };
+  const { findings, ...coverage } = navigation;
+  await attachModernWeb(
+    { url: safeAuditUrl(page.url()), coverage, findings },
+    testInfo,
+    'modern-web-disclosure-navigation',
+  );
 }

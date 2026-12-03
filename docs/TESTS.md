@@ -1,5 +1,37 @@
 # Test Cases
 
+## Owned failed-submit focus calibration
+
+The fixture-only experiment checks native and custom invalid submissions, first-field versus summary focus, incomplete or hidden summary structure, another focused field, bounded delayed behavior, blocked network dependencies and click-handler side effects. It observes no customer data and never connects to a real store. The production guard and store verdicts are unchanged; see [scope and isolation limits](MODERN-WEB.md#owned-failed-submit-focus-calibration).
+
+Docker validation: 70 executions passed across five browser profiles, including 55 new calibration cases and 15 earlier guard comparisons. `pnpm check` passed with 152 Node tests and one browser unit test. The complete acceptance suite and live stores were not run.
+
+## Text fragment clipping
+
+The Full presentation probe now observes simple non-scrollable ancestor clipping of text fragments in bounded main-content headings, links and buttons at narrow viewports and under temporary text overrides. `presentation-text-fragment-clipped` is advisory; it records geometry and axes, not text, glyphs or an absence of an accessible alternative. Scrollable and complex geometry remain unverified. Observed target or ancestor changes suppress a new stress finding. See [scope and remaining work](MODERN-WEB.md#text-fragment-clipping-under-viewport-and-text-stress).
+
+Docker validation: 115 executions passed across five browser profiles: 70 text-clipping cases, 35 existing probe cases and 10 combined Shopify/WooCommerce fixture cases. Positive wrapping, scrollable alternatives, hidden and transformed scopes, sampling limits, UTF-8 Bulgarian content and changed targets were exercised. Desktop/mobile screenshots of clipped and wrapping fixtures were inspected; the local Tailwind CSS build and `pnpm check` passed (152 Node tests and one browser unit test). Full acceptance, real OS text scaling and live stores were not run.
+
+## Non-modal navigation disclosure
+
+The final guarded Modern Web active probe samples an explicitly associated closed header/navigation disclosure without following links. Owned fixtures exercise keyboard opening, cancelled Tab, Escape, missing Escape handling, incorrect focus return, focus theft including immediate return, link replacement, duplicate IDs, unsafe submitters and blocked requests. A separate local production-probe fixture verifies the JSON attachment after safe earlier stages. Ambiguous or changed states stay unverified; [scope and rules](MODERN-WEB.md#non-modal-navigation-disclosure) describe the limits.
+
+Docker validation: all 65 fixture executions passed across desktop/mobile Chromium, Firefox and desktop/mobile WebKit, including the actual probe coordinator and its earlier-failure guards. `pnpm check` passed with 152 Node tests and one browser unit test. The complete acceptance suite, all 24 full production-entry scenarios and live stores were not run for this change.
+
+For a visitor-impact work order based on the existing Modern Web evidence, see [next work by visitor impact](MODERN-WEB-PRIORITIES.md). The [guide matrix](MODERN-WEB.md#complete-catalog-mapping) remains the source of truth for coverage status.
+
+## Tablist keyboard traversal
+
+The guarded Full widget inspector samples Tab exit from a restored tablist and, when focus reaches a retained outside element, Shift+Tab reentry. `widget-tabs-tab-exit` is advisory; browser/OS focus policy and unsupported focus surfaces are unverified. Local fixtures include normal exit and reentry, a cancelled Tab and focus theft followed by immediate return. Ownership changes, extra focus transitions or dependent requests stop the sample without forced recovery. This is a bounded sample, not a complete focus-order audit. See [Modern Web checks](MODERN-WEB.md#tablist-sequential-focus).
+
+Docker validation: all 220 widget fixture executions passed across five profiles, including tab-set mutation during traversal. All 24 local production-entry scenarios passed across Shopify/WooCommerce and desktop/mobile Chromium, with all seven evidence families, one visit per scenario and no probe traffic reaching the server. `pnpm check` passed with 152 Node tests and one browser unit test. The complete acceptance suite and live stores were not run.
+
+## Failed-submit focus experiment
+
+The owned fixture in `checks/modern-web-submit-focus.spec.ts` compares native required-field validation with a custom `novalidate` form that focuses an error summary. Native validation can focus the first invalid field before dispatching `submit`. The existing capture guard prevents the custom form's submit handler from running, so its focus behavior cannot be assessed under that guard. The unguarded comparison is restricted to the owned fixture, whose handler prevents submission and whose network route blocks unexpected requests. These observations do not establish store behavior or a new storefront verdict. Click handlers, non-HTTP side effects, async validation, summary quality and assistive-technology speech remain outside this experiment. A safe production design needs an independently justified isolation boundary; do not loosen the submit guard based on this fixture. Source: [forms guidance](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/forms/forms.md).
+
+Docker validation: all 15 fixture executions passed across five browser profiles. `pnpm check` passed with 152 Node tests and one browser unit test. The complete browser matrix and live stores were not run.
+
 ## Required text field announcements
 
 The `accessible-error-announcement` guide is partially covered by observing live-region mutations after an empty required text field is blurred. The probe waits 600 ms, records at most 20 timings, politeness values and text-present booleans, and never records announcement text. The observation is diagnostic only: there is no new finding or severity, and neither a missing mutation nor a global mutation proves causality or screen-reader speech. Only the existing guarded empty-field sample is exercised (up to five fields), adding up to roughly three seconds of waiting; delayed changes beyond the window, inserted live-region content whose parent is outside the region, other field patterns and actual assistive technology remain unverified. Local fixtures cover a delayed announcement, no announcement, redaction and ownership/restoration. Source: [accessible error announcement guidance](https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/accessibility/accessible-error-announcement.md); details and remaining work: [Modern Web matrix](MODERN-WEB.md).
@@ -589,7 +621,7 @@ The [composite/disclosure batch](MODERN-WEB.md#guarded-composite-widgets-and-cus
 
 The latest table increment adds advisory `table-header-reference-ambiguous` evidence for explicit header references with duplicate document targets (including hidden duplicates). Fixtures cover first-target-valid ambiguity, repeated tokens, escaped punctuation IDs, unrelated duplicates, hidden cells, evidence redaction and DOM preservation. `responsive-table` remains Partial: complex associations, keyboard scrolling, responsive alternatives and actual speech remain unverified. See [the implementation record](MODERN-WEB.md#completed-explicit-table-header-ambiguity-checks--2026-11-18). Validation: 60 table/progress fixture cases across five browser projects, all 230 desktop/mobile Chromium Modern Web cases, Pages integration, CSS build and coverage metadata passed. The first full check hit a pre-existing run-queue timeout; all four queue tests passed on isolated retry, and a complete `pnpm check` rerun passed (99 unit tests, typecheck, lint, toolchain and coverage metadata). Full acceptance was not repeated for this bounded batch.
 
-The original 32 partial guides were reviewed: the initial-visibility instrumentation contract is now Covered, and the other 31 remain Partial with expanded executable evidence and narrower gaps. Heavy-script attribution and native progress naming also advanced from Pending to Partial. Current catalog totals: **1 Covered / 63 Partial / 49 Pending / 97 outside scope** (210 guides). These are guide topics, not test counts. A whole discipline is not complete just because its bounded samples pass. The [December catalog review](MODERN-WEB.md#upstream-catalog-review--2026-12-01) records the context-menu fixture, the teaser gap and current upstream catalog comparison.
+The original 32 partial guides were reviewed: the initial-visibility instrumentation contract is now Covered, and the other 31 remain Partial with expanded executable evidence and narrower gaps. Heavy-script attribution and native progress naming also advanced from Pending to Partial; the later text-fragment clipping sample adds Partial evidence for text layout. Current catalog totals: **1 Covered / 64 Partial / 48 Pending / 97 outside scope** (210 guides). These are guide topics, not test counts. A whole discipline is not complete just because its bounded samples pass. The [December catalog review](MODERN-WEB.md#upstream-catalog-review--2026-12-01) records the context-menu fixture, the teaser gap and current upstream catalog comparison.
 
 Preload/script priority and external subresource HTML policy observations also advanced from Pending to Partial; actual network scheduling, resource criticality, digest enforcement and CSS/fetch coverage remain open. Six advisory rules and URL-free resource timing evidence are validated with local fixtures.
 
@@ -652,7 +684,7 @@ The remaining partial topics are indexed below. [The complete matrix](MODERN-WEB
 | Ui Behaviors | `declarative-dialog-popover-control`, `light-dismiss-a-dialog`, `motion`, `platform-controls-dismiss-dialog`, `prevent-page-scroll-under-modal-dialog`, `interest-triggered-tooltips` |
 | Ui Components | `breadcrumbs`, `card`, `context-menu`, `checkbox`, `dialog`, `menu`, `navbar`, `navigation-drawer`, `progress`, `spinner`, `accordion`, `tabs`, `progress-ring`, `carousel`, `app-menus`, `toolbar` |
 | User Experience | `content-first-noise-reduction`, `form-factor-adaptation`, `natural-interactions` |
-| Visual Design | `color`, `contrast-color`, `typography` |
+| Visual Design | `color`, `contrast-color`, `improve-text-layout-and-legibility`, `typography` |
 
 Not yet closed by automation: screen-reader speech/essential-motion decisions, real OS keyboards/text scale, sandbox sign-in/password-manager behavior, successful/async form workflows, progress/spinner completion contracts, full data-flow/security obligations, field metrics and all nested/gesture/unsupported-browser states. These remain explicitly tracked; no passing result certifies them.
 

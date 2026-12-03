@@ -11,6 +11,7 @@ import { inspectCustomAccordions } from './modern-web-accordions';
 import { inspectTableScroll } from './modern-web-table-scroll';
 import { inspectSwitches } from './modern-web-switches';
 import { inspectDetails } from './modern-web-details';
+import { inspectTabTraversal } from './modern-web-tabs-traversal';
 import {
   canContinueWidgetProbe,
   type WidgetProbeContinuation,
@@ -608,6 +609,18 @@ export async function inspectWidgets(page: Page) {
           await focusIndex(selectedIndex);
           if (!(await observed()).selected[selectedIndex]) await pressKey(selectedIndex, 'Enter');
           const restored = await observed();
+          const traversal = await inspectTabTraversal(
+            page,
+            list,
+            eligible,
+            receiver(selectedIndex),
+            initial.selector,
+          );
+          interactionFindings.push(...traversal.findings);
+          const traversalSafe =
+            traversal.status === 'observed' ||
+            traversal.status === 'not-probed' ||
+            traversal.reason === 'browser-or-document-focus';
           findings.push(...interactionFindings);
           tabs.push({
             initial,
@@ -615,8 +628,13 @@ export async function inspectWidgets(page: Page) {
             activated,
             boundaries,
             restored,
-            status: restored.selected[selectedIndex] ? 'observed' : 'unverified',
-            reason: restored.selected[selectedIndex] ? null : 'selection-restoration-unverified',
+            traversal: { ...traversal, findings: undefined },
+            status: restored.selected[selectedIndex] && traversalSafe ? 'observed' : 'unverified',
+            reason: !restored.selected[selectedIndex]
+              ? 'selection-restoration-unverified'
+              : !traversalSafe
+                ? 'sequential-focus-unverified'
+                : null,
             rootFocusModel: rootModel,
           });
         } finally {

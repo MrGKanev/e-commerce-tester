@@ -4,10 +4,11 @@
 // color: https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/visual-design/color.md
 // Use reversible viewport/preference/text stress on the isolated page.
 // This is not real OS text scaling, field metrics or complete theme/AT certification.
-import type { Page } from '@playwright/test';
+import type { JSHandle, Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import type { WebFinding } from './modern-web';
 import { safeAuditUrl } from './modern-web';
+import { inspectTextClipping } from './modern-web-text-clipping';
 
 /** Stress rendered content; restore viewport, preferences and injected styles even on failure. */
 export async function inspectPresentation(page: Page) {
@@ -18,6 +19,16 @@ export async function inspectPresentation(page: Page) {
   }));
   const findings: WebFinding[] = [];
   const states: Array<Record<string, unknown>> = [];
+  let baselineTextOwners:
+    | JSHandle<
+        Array<{
+          element: Element;
+          ancestry: Element[];
+          attributes: string[];
+          markup: string | null;
+        }>
+      >
+    | undefined;
   const geometry = () =>
     page.evaluate(() => {
       const visible = (el: Element) => {
@@ -233,7 +244,23 @@ export async function inspectPresentation(page: Page) {
     ]) {
       await page.setViewportSize(size);
       const state = await geometry();
+      const textClipping = await inspectTextClipping(page);
       states.push({ name: 'viewport', requested: size, ...state });
+      states.push({ name: 'text-fragment-geometry', requested: size, ...textClipping });
+      for (const item of textClipping.observations)
+        add(
+          'presentation-text-fragment-clipped',
+          'improve-text-layout-and-legibility',
+          item.selector,
+          {
+            requested: size,
+            clippedFragments: item.clippedFragments,
+            horizontal: item.horizontal,
+            vertical: item.vertical,
+            glyphVisibilityVerified: false,
+          },
+          'Review text fragments clipped by non-scrollable overflow; verify readable content or an accessible alternative.',
+        );
       if (state.overflow)
         add(
           'presentation-reflow',
@@ -285,6 +312,30 @@ export async function inspectPresentation(page: Page) {
     }
     if (originalViewport) await page.setViewportSize(originalViewport);
     const baseline = await geometry();
+    // Keep identities and text privately in the page; changed content cannot be
+    // attributed to our temporary text override and is not exported in evidence.
+    baselineTextOwners = await page.evaluateHandle(() =>
+      [...document.querySelectorAll('main :is(h1,h2,h3,a[href],button)')]
+        .slice(0, 50)
+        .map(element => {
+          const ancestry: Element[] = [];
+          let current: Element | null = element;
+          for (; current && ancestry.length < 32; current = current.parentElement)
+            ancestry.push(current);
+          const attributes = ancestry.map(node =>
+            JSON.stringify([...node.attributes].map(attr => [attr.name, attr.value]).sort()),
+          );
+          const markup = element.outerHTML;
+          const eligible =
+            !current &&
+            markup.length <= 32768 &&
+            ancestry.every(
+              (node, i) => node.attributes.length <= 128 && attributes[i].length <= 16384,
+            );
+          return { element, ancestry, attributes, markup: eligible ? markup : null };
+        }),
+    );
+    const baselineTextClipping = await inspectTextClipping(page);
     // User-style stress probes target third-party pages; Tailwind cannot express these global accessibility overrides there.
     for (const [name, content] of [
       [
@@ -302,7 +353,57 @@ export async function inspectPresentation(page: Page) {
       }
       try {
         const state = await geometry();
+        const textClipping = await inspectTextClipping(page);
         states.push({ name, ...state });
+        states.push({ name: 'text-fragment-geometry', probe: name, ...textClipping });
+        const initialClipped = new Set(
+          baselineTextClipping.observations.map(item => item.selector),
+        );
+        const stableTargets = await baselineTextOwners.evaluate(owners => {
+          const current = [...document.querySelectorAll('main :is(h1,h2,h3,a[href],button)')];
+          return owners.map((owner, index) => {
+            if (
+              owner.markup === null ||
+              !owner.element.isConnected ||
+              owner.element !== current[index] ||
+              owner.element.outerHTML !== owner.markup
+            )
+              return false;
+            const ancestry: Element[] = [];
+            let node: Element | null = owner.element;
+            for (; node && ancestry.length < 32; node = node.parentElement) ancestry.push(node);
+            return (
+              !node &&
+              ancestry.length === owner.ancestry.length &&
+              ancestry.every((item, i) => {
+                if (item !== owner.ancestry[i] || item.attributes.length > 128) return false;
+                const attributes = JSON.stringify(
+                  [...item.attributes].map(attr => [attr.name, attr.value]).sort(),
+                );
+                return attributes.length <= 16384 && attributes === owner.attributes[i];
+              })
+            );
+          });
+        });
+        for (const item of textClipping.observations.filter(
+          item =>
+            !initialClipped.has(item.selector) &&
+            baselineTextClipping.verifiedIndices.includes(item.index) &&
+            stableTargets[item.index],
+        ))
+          add(
+            'presentation-text-fragment-clipped',
+            'improve-text-layout-and-legibility',
+            item.selector,
+            {
+              probe: name,
+              clippedFragments: item.clippedFragments,
+              horizontal: item.horizontal,
+              vertical: item.vertical,
+              glyphVisibilityVerified: false,
+            },
+            'Review newly clipped text after the text override; verify readable content or an accessible alternative.',
+          );
         const newlyClipped = state.clipped.filter(selector => !baseline.clipped.includes(selector));
         if ((!baseline.overflow && state.overflow) || newlyClipped.length)
           add(
@@ -354,6 +455,7 @@ export async function inspectPresentation(page: Page) {
       states.push({ name: 'forced-colors', supported: false });
     }
   } finally {
+    await baselineTextOwners?.dispose();
     if (originalViewport) await page.setViewportSize(originalViewport);
     await page.emulateMedia({
       colorScheme: original.dark ? 'dark' : 'light',
