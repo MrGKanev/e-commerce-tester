@@ -157,6 +157,30 @@ test('real named action records event latency separately from ready-state time',
   }
 });
 
+test('named work without a qualifying user event is unmeasured rather than zero latency', async ({
+  browser,
+}) => {
+  const f = await fixture(browser, html());
+  try {
+    await measureInteraction(f.page, 'programmatic update', async () => {
+      await f.page.evaluate(() => {
+        document.body.dataset.updated = 'true';
+      });
+    });
+    const [doc] = await f.session.flush();
+    expect(doc.actions).toHaveLength(1);
+    expect(doc.actions[0].outcome).toBe('completed');
+    expect(doc.actions[0].readyElapsedMs).toBeGreaterThanOrEqual(0);
+    expect(doc.actions[0].latency.status).toBe('unmeasured');
+    expect(doc.actions[0].latency.value).toBeNull();
+    expect(doc.metrics.interactionLatency.status).toBe('unmeasured');
+    expect(doc.metrics.interactionLatency.value).toBeNull();
+    expect(f.requests()).toBe(1);
+  } finally {
+    await f.context.close();
+  }
+});
+
 test('late installation uses historical initial visibility and labels its fallback', async ({
   browser,
 }) => {
@@ -205,7 +229,7 @@ test('late installation uses historical initial visibility and labels its fallba
   }
 });
 
-test('observed image LCP retains element and priority evidence without another navigation', async ({
+test('image LCP keeps missing resource timing unmeasured without another navigation', async ({
   browser,
 }) => {
   const painter = await browser.newPage();
@@ -224,7 +248,7 @@ test('observed image LCP retains element and priority evidence without another n
   await painter.close();
   const f = await fixture(
     browser,
-    `<!doctype html><html><head><title>LCP fixture</title></head><body><img id="hero" width="400" height="240" fetchpriority="high" src="${image}" alt="Fixture"><h1>Image LCP</h1></body></html>`,
+    `<!doctype html><html><head><title>LCP fixture</title><script>const getNames=performance.getEntriesByName.bind(performance);performance.getEntriesByName=(name,type)=>type==='resource'?[]:getNames(name,type);</script></head><body><img id="hero" width="400" height="240" fetchpriority="high" src="${image}" alt="Fixture"><h1>Image LCP</h1></body></html>`,
   );
   try {
     await f.page.waitForFunction(
@@ -242,10 +266,93 @@ test('observed image LCP retains element and priority evidence without another n
       kind: 'image',
       element: 'img#hero',
       fetchPriority: 'high',
+      timingReason: 'resource-timing-restricted-or-missing',
+      resourceLoadDelayMs: null,
+      resourceLoadDurationMs: null,
+      elementRenderDelayMs: null,
     });
     expect(f.requests()).toBe(1);
   } finally {
     await f.context.close();
+  }
+});
+
+test('delayed same-origin image LCP reports resource timing without exposing its URL', async ({
+  browser,
+}) => {
+  const painter = await browser.newPage();
+  const image = await painter.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 400;
+    canvas.height = 240;
+    const ctx = canvas.getContext('2d')!;
+    for (let x = 0; x < 400; x += 8)
+      for (let y = 0; y < 240; y += 8) {
+        ctx.fillStyle = `rgb(${(x * 13 + y) % 255},${(y * 7 + x) % 255},${(x * y + 31) % 255})`;
+        ctx.fillRect(x, y, 8, 8);
+      }
+    return canvas.toDataURL('image/png').split(',')[1];
+  });
+  await painter.close();
+  const imageBytes = Buffer.from(image, 'base64');
+  const requests = { document: 0, image: 0 };
+  const server = createServer(async (request, response) => {
+    if (request.url === '/') {
+      requests.document++;
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      response.end(
+        '<!doctype html><title>Local delayed LCP</title><img id="hero" width="400" height="240" fetchpriority="high" src="/hero.png?token=private-fixture" alt="Fixture">',
+      );
+    } else if (request.url?.startsWith('/hero.png')) {
+      requests.image++;
+      await simulatedLatency(180);
+      response.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+      response.end(imageBytes);
+    } else {
+      response.writeHead(404);
+      response.end();
+    }
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const context = await browser.newContext();
+  const session = await installWebVitals(context, {
+    ...options,
+    afterDomMs: 1800,
+    maxPaintMs: 3000,
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+    await page.waitForFunction(
+      () => {
+        const state = window as unknown as {
+          __storeVitals?: { peek: () => { attribution?: { lcp?: { kind?: string } } } };
+        };
+        return state.__storeVitals?.peek().attribution?.lcp?.kind === 'image';
+      },
+      undefined,
+      { timeout: 5000 },
+    );
+    const [doc] = await session.flush();
+    expect(doc.attribution?.lcp).toMatchObject({
+      kind: 'image',
+      element: 'img#hero',
+      fetchPriority: 'high',
+      timingReason: null,
+      resourceLoadDurationMs: expect.any(Number),
+      resourceLoadDelayMs: expect.any(Number),
+      elementRenderDelayMs: expect.any(Number),
+    });
+    expect(Number(doc.attribution?.lcp?.resourceLoadDurationMs)).toBeGreaterThanOrEqual(120);
+    expect(Number(doc.attribution?.lcp?.resourceLoadDelayMs)).toBeGreaterThanOrEqual(0);
+    expect(Number(doc.attribution?.lcp?.elementRenderDelayMs)).toBeGreaterThanOrEqual(0);
+    expect(JSON.stringify(doc.attribution?.lcp)).not.toMatch(/private-fixture|hero\.png|token/);
+    expect(requests).toEqual({ document: 1, image: 1 });
+  } finally {
+    await context.close();
+    await new Promise<void>((resolve, reject) =>
+      server.close(error => (error ? reject(error) : resolve())),
+    );
   }
 });
 

@@ -1,5 +1,11 @@
 # Test Cases
 
+## Owned IME and performance calibration
+
+The owned IME fixtures compare safe and premature Enter handlers using untrusted composition/key events, including the composition lifecycle and legacy key code. The local form prevents navigation; this does not exercise OS IME or add a live-store verdict. Vitals fixtures separately check delayed same-origin image LCP components, explicit missing resource timing and unmeasured latency for programmatic work without a qualifying user event. No new production metrics or rule IDs are introduced. See [scope and limitations](MODERN-WEB.md#ime-and-performance-fixture-calibration).
+
+Docker validation: all 10 IME fixture executions passed across five browser profiles; all 12 Chromium vitals cases passed. `pnpm check` passed with 152 Node tests and one browser unit test. The complete acceptance suite, OS IME and live stores were not run.
+
 ## Owned failed-submit focus calibration
 
 The fixture-only experiment checks native and custom invalid submissions, first-field versus summary focus, incomplete or hidden summary structure, another focused field, bounded delayed behavior, blocked network dependencies and click-handler side effects. It observes no customer data and never connects to a real store. The production guard and store verdicts are unchanged; see [scope and isolation limits](MODERN-WEB.md#owned-failed-submit-focus-calibration).
