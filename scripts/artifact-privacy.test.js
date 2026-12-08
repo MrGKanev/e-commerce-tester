@@ -223,3 +223,97 @@ test('configuration imports and worker inheritance reuse one private staging dir
   t.after(() => fs.rmSync(path.dirname(first), { recursive: true, force: true }));
   assert.equal(first, second);
 });
+
+test('every byte split produces the same filtered log, including UTF-8 and unterminated secrets', () => {
+  const raw = 'Статус 🛒\r\nAuthorization: Bearer private-split\nhttps://store.test/?q=private-query\npassword=private-final';
+  const bytes = Buffer.from(raw);
+  const expected = redactText(raw);
+  assert.doesNotMatch(expected, /private-/);
+  for (let split = 0; split <= bytes.length; split++) {
+    let output = '';
+    const stream = createLogRedactor(chunk => { output += chunk; });
+    stream.write(bytes.subarray(0, split));
+    stream.write(bytes.subarray(split));
+    stream.end();
+    assert.equal(output, expected, `Byte split ${split}`);
+  }
+});
+
+test('log overflow limits count UTF-8 bytes and include the newline', () => {
+  for (const [input, expected] of [
+    ['жжж\n', 'жжж\n'],
+    ['жжжж\n', '[redacted oversized log line]\n'],
+  ]) {
+    let output = '';
+    const stream = createLogRedactor(chunk => { output += chunk; }, 7);
+    stream.write(input);
+    stream.end();
+    assert.equal(output, expected);
+  }
+});
+
+test('overflow discards the complete logical line then resumes filtering the next line', () => {
+  for (const finalNewline of [false, true]) {
+    let output = '';
+    const stream = createLogRedactor(chunk => { output += chunk; }, 32);
+    stream.write('x'.repeat(33));
+    stream.write('private-dropped');
+    stream.write('\n');
+    stream.write('token=private-next' + (finalNewline ? '\n' : ''));
+    stream.end();
+    assert.equal(output, '[redacted oversized log line]\n' + redactText('token=private-next') + (finalNewline ? '\n' : ''));
+    assert.doesNotMatch(output, /private-/);
+  }
+});
+
+test('shared acyclic objects are cloned independently without being mistaken for cycles', () => {
+  const shared = { token: 'private-shared', count: 2 };
+  const input = { left: shared, right: shared };
+  const clean = sanitizeArtifact(input);
+  assert.deepEqual(clean, { left: { token: '[redacted]', count: 2 }, right: { token: '[redacted]', count: 2 } });
+  assert.notEqual(clean.left, clean.right);
+  assert.equal(input.left, input.right);
+  assert.equal(shared.token, 'private-shared');
+});
+
+test('failed standalone publication preserves existing output without creating temporary artifacts', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'privacy-preserve-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const input = path.join(root, 'raw.json'), output = path.join(root, 'results.json');
+  fs.writeFileSync(output, '{"previous":"filtered"}');
+  const previous = fs.readFileSync(output);
+  let nested = 0;
+  for (let depth = 0; depth < 102; depth++) nested = [nested];
+  for (const raw of ['{broken', JSON.stringify({ child: nested })]) {
+    fs.writeFileSync(input, raw);
+    assert.throws(() => publishResults(input, output), /invalid|limits/);
+    assert.deepEqual(fs.readFileSync(output), previous);
+    assert.deepEqual(fs.readdirSync(root).sort(), ['raw.json', 'results.json']);
+  }
+  // The actual exit reporter removes stale final output at onBegin; this tests only the publication helper.
+});
+
+test('publication rename failure removes its filtered temporary file and preserves the destination', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'privacy-rename-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const input = path.join(root, 'raw.json'), output = path.join(root, 'destination');
+  fs.writeFileSync(input, JSON.stringify({ token: 'private-unpublished' }));
+  fs.mkdirSync(output);
+  fs.writeFileSync(path.join(output, 'keep'), 'unchanged');
+  assert.throws(() => publishResults(input, output));
+  assert.equal(fs.readFileSync(path.join(output, 'keep'), 'utf8'), 'unchanged');
+  assert.deepEqual(fs.readdirSync(root).sort(), ['destination', 'raw.json']);
+});
+
+test('successful publication creates private output inside new directories without changing raw input', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'privacy-nested-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const input = path.join(root, 'raw.json'), output = path.join(root, 'nested/results.json');
+  const raw = JSON.stringify({ token: 'private-input', passed: 3 });
+  fs.writeFileSync(input, raw);
+  publishResults(input, output);
+  assert.deepEqual(JSON.parse(fs.readFileSync(output, 'utf8')), { token: '[redacted]', passed: 3 });
+  assert.equal(fs.readFileSync(input, 'utf8'), raw);
+  assert.deepEqual(fs.readdirSync(path.dirname(output)), ['results.json']);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(output).mode & 0o777, 0o600);
+});
