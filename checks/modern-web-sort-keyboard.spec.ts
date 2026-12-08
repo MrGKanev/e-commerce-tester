@@ -43,7 +43,7 @@ async function fixture(page: Page, mode: Mode = 'working') {
         document.getElementById('status').textContent='Sorted '+type+' '+direction;
         if(mode==='replace-header')button.replaceWith(button.cloneNode(true));
       });
-    </script></body></html>` })));
+    </script></body></html>` }));
   const guard = await prepareInteractionProbe(page);
   await page.goto('http://fixture.test/');
   await guard.freeze();

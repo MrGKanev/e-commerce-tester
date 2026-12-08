@@ -47,7 +47,7 @@ async function fixture(page: Page, mode: Mode = 'manual') {
         sync();
         if(mode==='focus-redirect')document.getElementById('after').focus();
       });
-    </script></body></html>` })));
+    </script></body></html>` }));
   const guard = await prepareInteractionProbe(page);
   await page.goto('http://fixture.test/');
   await guard.freeze();
