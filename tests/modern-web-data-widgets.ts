@@ -1,6 +1,7 @@
 // Rule sources (implementation rationale; see docs/MODERN-WEB.md for remaining gaps):
 // responsive-table: https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/ui-atoms/responsive-table.md
 // progress-ring: https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/ui-components/progress-ring.md
+// sortable-table: https://github.com/GoogleChrome/modern-web-guidance/blob/main/skills/modern-web-guidance/guides/ui-behaviors/sortable-table.md
 // Check exposed structural relationships/counts without changing the DOM.
 // Hidden explicit header targets remain resolvable; no AT speech/completion claim.
 import type { Page } from '@playwright/test';
@@ -1040,6 +1041,39 @@ export async function inspectDataWidgets(page: Page) {
           { clippedByAncestor: true, alternativeRepresentationVerified: false },
           'Keep all table content reachable at this width, through an accessible scroller, responsive representation or equivalent alternative.',
         );
+      // Source: https://www.w3.org/TR/wai-aria-1.2/#aria-sort
+      // Attribute semantics only; table values, comparator correctness and sort actions stay unverified.
+      const sortCells = sampledCells.filter(cell => cell.hasAttribute('aria-sort') && visible(cell));
+      const tableRole = table.getAttribute('role')?.trim() || null;
+      const sortScopeKnown = tableRole === null || ['table', 'grid', 'treegrid'].includes(tableRole);
+      const sorting = sortCells.map(cell => {
+        const role = cell.getAttribute('role')?.trim() || null;
+        const state = cell.getAttribute('aria-sort')!;
+        const base = { selector: selector(cell, true) };
+        if (state.length > headerAttributeLimit)
+          return { ...base, status: 'unverified', reason: 'sort-attribute-limit' };
+        if (!sortScopeKnown || (role !== null && /[\t\n\f\r ]/.test(role)))
+          return { ...base, status: 'unverified', reason: 'effective-role-unverified' };
+        const header = role === 'columnheader' || role === 'rowheader' || (role === null && cell.localName === 'th');
+        const validState = ['ascending', 'descending', 'other', 'none'].includes(state);
+        if (!header)
+          add('table-sort-header', 'sortable-table', cell, {
+            nativeHeader: cell.localName === 'th', explicitHeaderRole: false,
+          }, 'Put aria-sort on the semantic column or row header that describes the sorted data.', true);
+        if (!validState)
+          add('table-sort-state', 'sortable-table', cell, {
+            recognizedKeyword: false, computedAccessibilityStateVerified: false,
+          }, 'Use a recognized aria-sort value: ascending, descending, other or none. Verify the actual order separately.', true);
+        return { ...base, status: 'observed', header, state: validState ? state : null,
+          active: header && validState && state !== 'none' };
+      });
+      const activeSortHeaders = sorting.filter(item => 'active' in item && item.active).length;
+      if (activeSortHeaders > 1)
+        add('table-sort-multiple', 'sortable-table', table, {
+          activeSortHeaders, sampledCells: sampledCells.length,
+          fullCellInventory: ownCells.length <= cellLimit,
+          compoundSortIntentUnverified: true,
+        }, 'Expose the primary sort on one header; review compound sorts and describe any additional ordering without ambiguous header states.', true);
       return {
         selector: selector(table),
         rows: rows.length,
@@ -1062,6 +1096,15 @@ export async function inspectDataWidgets(page: Page) {
         scrollContainerExplicitTabStop: scrollContainer ? scrollContainer.tabIndex >= 0 : null,
         keyboardScrollVerified: false,
         viewportWidth: innerWidth,
+        sorting: {
+          observations: sorting,
+          activeSortHeaders,
+          cellsTruncated: ownCells.length > cellLimit,
+          behaviorVerified: false,
+          comparatorVerified: false,
+          accessibilityTreeVerified: false,
+          scope: 'rendered-native-table-cell-attributes',
+        },
       };
     });
     const allProgress = [
