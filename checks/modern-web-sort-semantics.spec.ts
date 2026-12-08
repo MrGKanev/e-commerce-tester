@@ -60,7 +60,7 @@ for (const scenario of scenarios) {
     expect(sorting).toMatchObject({ behaviorVerified: false, comparatorVerified: false,
       accessibilityTreeVerified: false, cellsTruncated: false });
     if (scenario.active !== undefined) expect(sorting.activeSortHeaders).toBe(scenario.active);
-    if (scenario.unknown) expect(sorting.observations[0]).toMatchObject({ status: 'unverified' });
+    if (scenario.unknown) expect(sorting.observations[0]).toMatchObject({ status: 'unverified', reason: 'effective-role-unverified' });
     expect(findings.every(item => item.severity === 'warning' && item.guide === 'sortable-table')).toBe(true);
     expect(JSON.stringify({ sorting, findings })).not.toMatch(/private-/);
     expect(await page.locator('body').innerHTML()).toBe(before);
@@ -122,3 +122,144 @@ test('table sort advisory is attached through the shared passive entry', async (
   expect(attachment?.body?.toString()).toContain('table-sort-state');
   expect(attachment?.body?.toString()).not.toContain('private-value');
 });
+
+for (const length of [8192, 8193]) {
+  test(`passive table sorting: exact attribute boundary ${length}`, async ({ page }) => {
+    await load(page, table(`<th aria-sort="${'private-'.padEnd(length, 'x')}">Header</th>`));
+    const report = await inspectDataWidgets(page);
+    expect(report.coverage.headerAttributeLimit).toBe(8192);
+    const sorting = report.observations.tables[0].sorting;
+    const findings = report.findings.filter(item => item.rule.startsWith('table-sort-'));
+    if (length === 8192) {
+      expect(sorting.observations[0]).toMatchObject({ status: 'observed', header: true, state: null, active: false });
+      expect(findings.map(item => item.rule)).toEqual(['table-sort-state']);
+    } else {
+      expect(sorting.observations[0]).toMatchObject({ status: 'unverified', reason: 'sort-attribute-limit' });
+      expect(findings).toEqual([]);
+    }
+    expect(sorting.activeSortHeaders).toBe(0);
+    expect(JSON.stringify({ sorting, findings })).not.toContain('private-');
+  });
+}
+
+for (const count of [200, 201]) {
+  test(`passive table sorting: defect in terminal cell ${count}`, async ({ page }) => {
+    const isolation = await load(page, `<table><caption>Owned boundary</caption><tr>${'<th>Filler</th>'.repeat(count - 1)}<td aria-sort="ascending">private-terminal-cell</td></tr></table>`);
+    const before = await page.locator('body').innerHTML();
+    const report = await inspectDataWidgets(page);
+    const observed = report.observations.tables[0];
+    expect(observed).toMatchObject({ sampledCells: 200, cellsTruncated: count > 200 });
+    expect(observed.sorting.observations).toHaveLength(count === 200 ? 1 : 0);
+    expect(report.findings.filter(item => item.rule.startsWith('table-sort-')).map(item => item.rule))
+      .toEqual(count === 200 ? ['table-sort-header'] : []);
+    expect(await page.locator('body').innerHTML()).toBe(before);
+    await expect(page.locator('#prior')).toBeFocused();
+    expect(await page.evaluate(() => (window as unknown as { sortActions: number }).sortActions)).toBe(0);
+    expect(isolation.requests()).toBe(1);
+    expect(isolation.guard.counts()).toEqual({ blockedRequests: 0, blockedSockets: 0 });
+    expect(JSON.stringify(observed.sorting)).not.toContain('private-');
+  });
+
+  test(`passive table sorting: multiple-header evidence declares inventory completeness for ${count} cells`, async ({ page }) => {
+    await load(page, `<table><caption>Owned cardinality</caption><tr><th aria-sort="ascending">One</th><th aria-sort="descending">Two</th>${'<th>Filler</th>'.repeat(count - 2)}</tr></table>`);
+    const report = await inspectDataWidgets(page);
+    expect(report.observations.tables[0].sorting).toMatchObject({ activeSortHeaders: 2, cellsTruncated: count > 200,
+      behaviorVerified: false, comparatorVerified: false, accessibilityTreeVerified: false });
+    const findings = report.findings.filter(item => item.rule.startsWith('table-sort-'));
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ rule: 'table-sort-multiple', severity: 'warning', guide: 'sortable-table',
+      evidence: { activeSortHeaders: 2, sampledCells: 200, fullCellInventory: count === 200, compoundSortIntentUnverified: true } });
+  });
+}
+
+for (const count of [20, 21]) {
+  test(`passive table sorting: exact table boundary ${count}`, async ({ page }) => {
+    const body = table('<th>Plain</th>').repeat(19) + table('<th aria-sort="private-invalid-state">Boundary</th>') +
+      (count === 21 ? table('<td aria-sort="ascending">Outside sample</td>') : '');
+    const isolation = await load(page, body);
+    const report = await inspectDataWidgets(page);
+    expect(report.coverage).toMatchObject({ tables: count, tableLimit: 20, tableSampleTruncated: count > 20 });
+    expect(report.observations.tables).toHaveLength(20);
+    expect(report.observations.tables[19].sorting.observations[0]).toMatchObject({ status: 'observed', state: null });
+    expect(report.findings.filter(item => item.rule.startsWith('table-sort-')).map(item => item.rule)).toEqual(['table-sort-state']);
+    expect(isolation.requests()).toBe(1);
+    expect(JSON.stringify(report.observations.tables.map(item => item.sorting))).not.toContain('private-');
+  });
+}
+
+test('passive table sorting: hidden cells consume the bounded inventory without resampling later visible cells', async ({ page }) => {
+  await load(page, `<table><tr>${'<th hidden>Hidden</th>'.repeat(200)}<th aria-sort="private-outside-sample">Visible</th></tr></table>`);
+  const report = await inspectDataWidgets(page);
+  expect(report.observations.tables[0]).toMatchObject({ sampledCells: 200, renderedSampledCells: 0,
+    sorting: { observations: [], cellsTruncated: true, activeSortHeaders: 0 } });
+  expect(report.findings.filter(item => item.rule.startsWith('table-sort-'))).toEqual([]);
+});
+
+for (const scenario of [
+  { name: 'fallback table roles with an invalid state', body: table('<th aria-sort="private-invalid">Header</th>', 'role="table grid"') },
+  { name: 'unrelated root role with an invalid state', body: table('<td aria-sort="private-invalid">Data</td>', 'role="menu"') },
+  { name: 'tab-separated header roles with an invalid state', body: table('<th role="columnheader&#9;cell" aria-sort="private-invalid">Header</th>') },
+  { name: 'newline-separated header roles with an invalid state', body: table('<th role="columnheader&#10;cell" aria-sort="private-invalid">Header</th>') },
+]) {
+  test(`passive table sorting: ${scenario.name} withholds inferred defects`, async ({ page }) => {
+    await load(page, scenario.body);
+    const report = await inspectDataWidgets(page);
+    const sorting = report.observations.tables[0].sorting;
+    expect(sorting.observations).toEqual([
+      expect.objectContaining({ status: 'unverified', reason: 'effective-role-unverified' }),
+    ]);
+    expect(sorting.observations[0]).not.toHaveProperty('state');
+    expect(sorting.activeSortHeaders).toBe(0);
+    expect(report.findings.filter(item => item.rule.startsWith('table-sort-'))).toEqual([]);
+    expect(JSON.stringify(sorting)).not.toContain('private-');
+  });
+}
+
+for (const scenario of [
+  { name: 'padded explicit root and header roles', body: table('<th role="  columnheader  " aria-sort="ascending">Header</th>', 'role="  grid  "') },
+  { name: 'empty root role keeps the native table contract', body: table('<th aria-sort="ascending">Header</th>', 'role=""') },
+]) {
+  test(`passive table sorting: ${scenario.name}`, async ({ page }) => {
+    await load(page, scenario.body);
+    const report = await inspectDataWidgets(page);
+    expect(report.observations.tables[0].sorting.observations[0]).toMatchObject({ status: 'observed', header: true, state: 'ascending', active: true });
+    expect(report.observations.tables[0].sorting.activeSortHeaders).toBe(1);
+    expect(report.findings.filter(item => item.rule.startsWith('table-sort-'))).toEqual([]);
+  });
+}
+
+test('passive table sorting: inert active header is outside the rendered sort sample', async ({ page }) => {
+  await load(page, table('<th aria-sort="ascending">Active</th><th inert aria-sort="descending">Inert</th>'));
+  const report = await inspectDataWidgets(page);
+  expect(report.observations.tables[0].sorting).toMatchObject({ activeSortHeaders: 1, observations: [
+    { status: 'observed', header: true, state: 'ascending', active: true },
+  ] });
+  expect(report.findings.filter(item => item.rule.startsWith('table-sort-'))).toEqual([]);
+});
+
+test('passive table sorting: independent state/header/cardinality advisories all survive', async ({ page }) => {
+  await load(page, table('<th aria-sort="ascending">One</th><th aria-sort="descending">Two</th><td aria-sort="private-invalid">Data</td>'));
+  const report = await inspectDataWidgets(page);
+  expect(report.observations.tables[0].sorting.activeSortHeaders).toBe(2);
+  const findings = report.findings.filter(item => item.rule.startsWith('table-sort-'));
+  expect(findings.map(item => item.rule).sort()).toEqual(['table-sort-header', 'table-sort-multiple', 'table-sort-state']);
+  expect(findings.every(item => item.severity === 'warning' && item.guide === 'sortable-table')).toBe(true);
+  expect(JSON.stringify(findings)).not.toContain('private-');
+});
+
+for (const scenario of [
+  { name: 'non-native ARIA table', body: '<div role="table"><div role="row"><div role="columnheader" aria-sort="private-invalid">Header</div></div></div>' },
+  { name: 'sort state on a button instead of its cell', body: table('<th><button type="button" aria-sort="private-invalid">Header</button></th>') },
+  { name: 'presentation table', body: table('<th aria-sort="private-invalid">Header</th>', 'role="presentation"') },
+  { name: 'none-role table', body: table('<th aria-sort="private-invalid">Header</th>', 'role="none"') },
+]) {
+  test(`passive table sorting: ${scenario.name} produces no out-of-scope sort verdict`, async ({ page }) => {
+    await load(page, scenario.body);
+    const report = await inspectDataWidgets(page);
+    expect(report.findings.filter(item => item.rule.startsWith('table-sort-'))).toEqual([]);
+    if (scenario.name === 'sort state on a button instead of its cell')
+      expect(report.observations.tables[0].sorting).toMatchObject({ observations: [],
+        scope: 'rendered-native-table-cell-attributes', behaviorVerified: false, accessibilityTreeVerified: false });
+    else expect(report.observations.tables).toEqual([]);
+  });
+}

@@ -33,6 +33,7 @@
 
 ## Verification
 
+- After publishing changes, inspect GitHub quick checks for that exact commit and resolve failures before publishing another feature/test batch. When local Docker execution is deferred, authorized publishing still requires observing remote quick CI. A green quick job does not establish browser acceptance or cross-browser coverage.
 - Run checks appropriate to the change through the Docker `checks` service. Package commands below are container commands: for control-panel behavior use `pnpm test:control:local`; for backend changes run the relevant Node tests and `pnpm check`.
 - Inspect desktop and mobile screenshots for UI changes. Use local fixtures for verification rather than contacting live stores without task authorization.
 - Do not interrupt an active user run to restart the development server. Wait for it to finish before applying server changes.
