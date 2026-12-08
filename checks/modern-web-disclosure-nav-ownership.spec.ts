@@ -162,3 +162,104 @@ test('navigation probe requires the frozen interaction guard before any input', 
   await expect(inspectDisclosureNavigation(page)).rejects.toThrow('freeze() first');
   expect(await page.locator('body').innerHTML()).toBe(before);
 });
+
+for (const scenario of [
+  { name: 'initial focus redirected', setup: "button.addEventListener('focus',()=>document.getElementById('outside').focus(),{once:true});", keys: 0, reason: 'navigation-changed-focus-or-dependent-work' },
+  { name: 'initial focus leaves and returns', setup: "button.addEventListener('focus',()=>{document.getElementById('outside').focus();button.focus();},{once:true});", keys: 0, reason: 'navigation-changed-focus-or-dependent-work' },
+  { name: 'queued opening focus departure', setup: "button.addEventListener('click',()=>queueMicrotask(()=>document.getElementById('outside').focus()));", keys: 1, reason: 'opening-or-navigation-unverified' },
+  { name: 'queued opening departure and return', setup: "button.addEventListener('click',()=>queueMicrotask(()=>{document.getElementById('outside').focus();button.focus();}));", keys: 1, reason: 'navigation-changed-focus-or-dependent-work' },
+  { name: 'Tab redirected outside navigation', setup: "button.addEventListener('keydown',event=>{if(event.key==='Tab'){event.preventDefault();document.getElementById('outside').focus();}});", keys: 2, reason: 'sequential-navigation-unverified' },
+  { name: 'Tab focus leaves and returns to a link', setup: "button.addEventListener('keydown',event=>{if(event.key==='Tab'){event.preventDefault();document.getElementById('outside').focus();nav.querySelector('a').focus();}});", keys: 2, reason: 'navigation-changed-focus-or-dependent-work' },
+  { name: 'queued focus departure after closure', setup: "nav.addEventListener('keydown',event=>{if(event.key==='Escape')queueMicrotask(()=>document.getElementById('outside').focus());});", keys: 3, reason: 'navigation-changed-focus-or-dependent-work' },
+  { name: 'Tab enters an owned iframe', setup: "const frame=document.createElement('iframe');frame.title='Owned focus surface';document.body.append(frame);button.addEventListener('keydown',event=>{if(event.key==='Tab'){event.preventDefault();frame.focus();}});", keys: 2, reason: 'navigation-changed-focus-or-dependent-work' },
+  { name: 'Tab enters an open shadow root', setup: "const host=document.createElement('div');const root=host.attachShadow({mode:'open'});const input=document.createElement('input');input.setAttribute('aria-label','Owned shadow field');root.append(input);document.body.append(host);button.addEventListener('keydown',event=>{if(event.key==='Tab'){event.preventDefault();input.focus();}});", keys: 2, reason: 'navigation-changed-focus-or-dependent-work' },
+]) {
+  test(`navigation focus safety: ${scenario.name}`, async ({ page }) => {
+    const isolation = await load(page, scenario.setup);
+    const report = await inspectDisclosureNavigation(page);
+    expect(report.observations).toHaveLength(1);
+    expect(report.observations[0]).toMatchObject({ status: 'unverified', keysSent: scenario.keys, reason: scenario.reason });
+    expect(report.findings).toEqual([]);
+    expect(report.observations[0]).not.toHaveProperty('restoration');
+    expect(await stats(page)).toEqual({ activations: scenario.keys === 0 ? 0 : 1, linksActivated: 0,
+      keys: ['Enter', 'Tab', 'Escape'].slice(0, scenario.keys) });
+    expect(isolation.requests()).toBe(1);
+    expect(isolation.guard.counts()).toEqual({ blockedRequests: 0, blockedSockets: 0 });
+    expect(JSON.stringify(report)).not.toContain('private-');
+  });
+}
+
+test('navigation focus safety: refocusing the same trigger adds no false focus departure', async ({ page }) => {
+  await load(page, "button.addEventListener('focus',()=>button.focus(),{once:true});");
+  const report = await inspectDisclosureNavigation(page);
+  expect(report.observations[0]).toMatchObject({ status: 'observed', keysSent: 3,
+    restoration: { status: 'restored' } });
+  expect(report.findings).toEqual([]);
+  expect(await stats(page)).toEqual({ activations: 1, linksActivated: 0, keys: ['Enter', 'Tab', 'Escape'] });
+});
+
+for (const stage of [
+  { name: 'opening', event: 'click', keys: 1 },
+  { name: 'Tab traversal', event: 'Tab', keys: 2 },
+  { name: 'Escape closure', event: 'Escape', keys: 3 },
+]) {
+  for (const method of ['GET', 'POST']) {
+    test(`navigation dependency: ${method} during ${stage.name} is blocked and unverified`, async ({ page }) => {
+      const request = `fetch('/private-dependent-work?token=private-request',{method:${JSON.stringify(method)}}).catch(()=>{});`;
+      const setup = stage.event === 'click'
+        ? `button.addEventListener('click',()=>{${request}});`
+        : `document.addEventListener('keydown',event=>{if(event.key===${JSON.stringify(stage.event)}){${request}}});`;
+      const isolation = await load(page, setup);
+      const report = await inspectDisclosureNavigation(page);
+      expect(report.observations[0]).toMatchObject({ status: 'unverified', keysSent: stage.keys,
+        reason: 'navigation-changed-focus-or-dependent-work' });
+      expect(report.findings).toEqual([]);
+      expect(report.observations[0]).not.toHaveProperty('restoration');
+      expect(await stats(page)).toEqual({ activations: 1, linksActivated: 0,
+        keys: ['Enter', 'Tab', 'Escape'].slice(0, stage.keys) });
+      expect(isolation.guard.counts()).toEqual({ blockedRequests: 1, blockedSockets: 0 });
+      expect(isolation.requests()).toBe(1);
+      expect(JSON.stringify(report)).not.toContain('private-');
+    });
+  }
+}
+
+for (const scenario of [
+  { name: 'successful restoration', setup: '', status: 'observed', keys: 3 },
+  { name: 'excluded trigger', setup: "button.setAttribute('aria-disabled','true');", status: 'not-probed', keys: 0 },
+  { name: 'lost opening ownership', setup: "button.addEventListener('click',()=>button.setAttribute('aria-controls','holder'));", status: 'unverified', keys: 1 },
+  { name: 'cancelled Tab advisory', setup: "button.addEventListener('keydown',event=>{if(event.key==='Tab')event.preventDefault();});", status: 'unverified', keys: 2 },
+  { name: 'unverified closure policy', setup: "nav.addEventListener('keydown',event=>{if(event.key==='Escape'){panel.hidden=false;button.setAttribute('aria-expanded','true');}});", status: 'unverified', keys: 3 },
+]) {
+  test(`navigation listener cleanup: ${scenario.name}`, async ({ page }) => {
+    await load(page, scenario.setup + `
+      const nativeAdd=document.addEventListener,nativeRemove=document.removeEventListener;
+      const retained=new Map([['focusin',new Set()],['keydown',new Set()]]);
+      const audit=window.probeListenerAudit={added:0,removed:0,active:0,restore:()=>{
+        document.addEventListener=nativeAdd;document.removeEventListener=nativeRemove;
+      }};
+      document.addEventListener=function(type,listener,options){
+        const listeners=retained.get(type);
+        if(options===true&&listeners&&!listeners.has(listener)){listeners.add(listener);audit.added++;audit.active++;}
+        return Reflect.apply(nativeAdd,this,[type,listener,options]);
+      };
+      document.removeEventListener=function(type,listener,options){
+        if(options===true&&retained.get(type)?.delete(listener)){audit.removed++;audit.active--;}
+        return Reflect.apply(nativeRemove,this,[type,listener,options]);
+      };`);
+    const report = await inspectDisclosureNavigation(page);
+    const audit = await page.evaluate(() => {
+      const audit = (window as unknown as { probeListenerAudit: {
+        added: number; removed: number; active: number; restore(): void;
+      } }).probeListenerAudit;
+      audit.restore();
+      return { added: audit.added, removed: audit.removed, active: audit.active };
+    });
+    expect(report.observations[0]).toMatchObject({ status: scenario.status, keysSent: scenario.keys });
+    expect(audit).toEqual({ added: 2, removed: 2, active: 0 });
+    expect(report.findings.map(item => item.rule)).toEqual(
+      scenario.keys === 2 ? ['navigation-disclosure-tab-blocked'] : [],
+    );
+    expect((await stats(page)).linksActivated).toBe(0);
+  });
+}
