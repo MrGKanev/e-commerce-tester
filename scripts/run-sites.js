@@ -16,6 +16,7 @@ const { spawnSync, execSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { stringifyArtifact } = require('./artifact-privacy');
+const { normalizeCategories } = require('./test-categories');
 
 const root        = path.join(__dirname, '..');
 const reportsDir  = path.join(root, 'reports');
@@ -35,20 +36,27 @@ function takeOption(name) {
 }
 const selectedSite = takeOption('--site');
 const selectedStep = takeOption('--check-step');
+const categoryOption = takeOption('--categories');
+let categories;
+try { categories = normalizeCategories(categoryOption === undefined ? [] : categoryOption.split(',').map(value => value.trim())); }
+catch (error) { die(error.message); }
 const configuredFile = takeOption('--sites-file');
 if (configuredFile) sitesFile = path.resolve(configuredFile);
 const modeIndex = extraArgs.findIndex(arg => arg === '--mode' || arg.startsWith('--mode='));
 const mode = modeIndex < 0 ? 'full' : extraArgs[modeIndex].includes('=') ? extraArgs[modeIndex].split('=')[1] : extraArgs[modeIndex + 1];
 if (!['smoke', 'full', 'visual', 'content', 'audit', 'pages'].includes(mode)) die('Mode must be smoke, full, visual, content, audit or pages');
 if (modeIndex >= 0) extraArgs.splice(modeIndex, extraArgs[modeIndex].includes('=') ? 1 : 2);
+if (categories.length && mode !== 'full') die('--categories requires full mode (or omit --mode)');
+if (categories.length && extraArgs.some(arg => /^(?:--config(?:=|$)|-c(?:=|$|[^-]))/.test(arg)))
+  die('--categories cannot be combined with a different Playwright config');
 if (selectedStep && !extraArgs.some(arg => arg === '--grep' || arg.startsWith('--grep=') || arg === '-g'))
   die('--check-step requires --grep to select its containing group');
 // Focused file/config/grep selections keep their standalone registrations.
-const sharedInventory = mode === 'full' && extraArgs.every((arg, index) =>
+const sharedInventory = !categories.length && mode === 'full' && extraArgs.every((arg, index) =>
   !/^(?:--grep|--config|--test-list|--last-failed|-g$|-c$)/.test(arg) &&
   (arg.startsWith('--') || extraArgs[index - 1] === '--project'),
 );
-if (!extraArgs.some(arg => arg === '--grep' || arg.startsWith('--grep=') || arg === '-g')) extraArgs.push('--grep', '@' + mode);
+if (!categories.length && !extraArgs.some(arg => arg === '--grep' || arg.startsWith('--grep=') || arg === '-g')) extraArgs.push('--grep', '@' + mode);
 if (!extraArgs.some(arg => arg === '--project' || arg.startsWith('--project='))) extraArgs.push('--project=Desktop Chrome');
 
 // Native Node loader preserves explicitly provided environment variables.
@@ -88,6 +96,7 @@ for (const site of sites) {
     STORE_PLATFORM: site.settings.platform,
     SITE_SETTINGS_JSON: JSON.stringify(site.settings),
     RUN_MODE: mode,
+    RUN_CATEGORIES: categories.join(','),
     CHECK_STEP: selectedStep || '',
     SHARED_INVENTORY_RUN: sharedInventory ? '1' : '0',
     SITES_FILE: sitesFile,
@@ -108,7 +117,7 @@ for (const site of sites) {
     schemaVersion: 1, phase: 'starting', startedAt: new Date().toISOString(),
     site: { name, slug, url: site.url, platform: site.settings.platform },
     versions: { node: process.version },
-    selection: { args: extraArgs, checkStep: selectedStep || null },
+    selection: { args: extraArgs, checkStep: selectedStep || null, categories },
     pacing: Object.fromEntries(Object.entries({ TEST_DELAY_MS: 5000, TEST_JITTER_MS: 3000, REQUEST_DELAY_MS: 2000, REQUEST_JITTER_MS: 2000 }).map(([key, fallback]) => [key, env[key] ?? fallback])),
   });
 

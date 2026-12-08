@@ -17,14 +17,14 @@ function fixture(t) {
   fs.symlinkSync(path.join(__dirname, '../node_modules'), path.join(root, 'node_modules'), 'dir');
   fs.copyFileSync(path.join(__dirname, '../config/site-settings.js'), path.join(root, 'config/site-settings.js'));
   fs.mkdirSync(path.join(root, 'reports'));
-  for (const name of ['run-sites.js', 'site-config.js', 'platform-config.js', 'artifact-privacy.js', 'update-history.js', 'report-model.js', 'monitoring.js', 'notify-run.js', 'issues.js', 'retention.js']) {
+  for (const name of ['run-sites.js', 'test-categories.js', 'site-config.js', 'platform-config.js', 'artifact-privacy.js', 'update-history.js', 'report-model.js', 'monitoring.js', 'notify-run.js', 'issues.js', 'retention.js']) {
     fs.copyFileSync(path.join(__dirname, name), path.join(root, 'scripts', name));
   }
   const bin = path.join(root, 'bin');
   fs.mkdirSync(bin);
   // Stub the browser runner: regression checks must never contact a real store.
   fs.writeFileSync(path.join(bin, 'pnpm'), `#!/usr/bin/env node
-require('fs').appendFileSync('invocations.jsonl', JSON.stringify({args: process.argv.slice(2), url: process.env.STORE_URL, handle: process.env.PRODUCT_HANDLE, slug: process.env.SITE_SLUG, run: process.env.TEST_RUN_DATE, platform: process.env.STORE_PLATFORM, sharedInventory: process.env.SHARED_INVENTORY_RUN, checkStep: process.env.CHECK_STEP, settings: JSON.parse(process.env.SITE_SETTINGS_JSON)}) + '\\n');
+require('fs').appendFileSync('invocations.jsonl', JSON.stringify({args: process.argv.slice(2), url: process.env.STORE_URL, handle: process.env.PRODUCT_HANDLE, slug: process.env.SITE_SLUG, run: process.env.TEST_RUN_DATE, platform: process.env.STORE_PLATFORM, sharedInventory: process.env.SHARED_INVENTORY_RUN, categories: process.env.RUN_CATEGORIES, checkStep: process.env.CHECK_STEP, settings: JSON.parse(process.env.SITE_SETTINGS_JSON)}) + '\\n');
 process.exit(Number(process.env.STUB_EXIT || 0));
 `, { mode: 0o755 });
   return { root, env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` } };
@@ -267,7 +267,7 @@ test('only unfocused Full runs batch inventory; explicit modes, grep and file se
     [['--mode=visual'], '0'], [['--mode=content'], '0'], [['--mode=pages'], '0'],
     [['--grep', '@modern-web'], '0'], [['-g', '@seo'], '0'],
     [['tests/30-inventory-visual.spec.ts'], '0'], [['04-product'], '0'],
-    [['--config=checks/seo.config.ts'], '0'],
+    [['--config=checks/seo.config.ts'], '0'], [['--categories=seo'], '0'],
   ]) {
     f.env.SHARED_INVENTORY_RUN = '1';
     const result = run(f, 'run-sites.js', args);
@@ -276,5 +276,35 @@ test('only unfocused Full runs batch inventory; explicit modes, grep and file se
     const call = calls.at(-1);
     assert.equal(call.sharedInventory, expected, JSON.stringify(args));
     if (args.includes('-g')) assert.equal(call.args.filter(arg => arg === '--grep').length, 0);
+  }
+});
+
+
+test('category runner validates its allowlist and carries explicit selection without preset widening', t => {
+  const f = fixture(t);
+  sites(f, [{ url: 'https://example.test', slug: 'store' }]);
+  f.env.RUN_CATEGORIES = 'security';
+  const calls = () => fs.readFileSync(path.join(f.root, 'invocations.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  let result = run(f, 'run-sites.js', ['--categories=ux,seo', '--project=Mobile Chrome']);
+  assert.equal(result.status, 0, result.stderr);
+  let call = calls().at(-1);
+  assert.equal(call.categories, 'seo,ux');
+  assert.equal(call.sharedInventory, '0');
+  assert.deepEqual(call.args, ['exec', 'playwright', 'test', '--project=Mobile Chrome']);
+  const metadata = JSON.parse(fs.readFileSync(path.join(f.root, 'reports/store', call.run, 'run-metadata.json')));
+  assert.deepEqual(metadata.selection.categories, ['seo', 'ux']);
+  result = run(f, 'run-sites.js', ['--mode', 'smoke']);
+  assert.equal(result.status, 0, result.stderr);
+  call = calls().at(-1);
+  assert.equal(call.categories, '');
+  assert.ok(call.args.includes('@smoke'));
+  const before = calls().length;
+  for (const args of [
+    ['--categories', 'seo|.*'], ['--categories', 'seo,seo'], ['--categories', 'seo', '--mode', 'smoke'],
+    ['--categories', 'seo', '--config', 'other.ts'], ['--categories', 'seo', '-cother.ts'],
+  ]) {
+    result = run(f, 'run-sites.js', args);
+    assert.notEqual(result.status, 0);
+    assert.equal(calls().length, before, 'Invalid categories must fail before spawning a runner');
   }
 });

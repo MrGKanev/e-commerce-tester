@@ -4,9 +4,14 @@ import { STORAGE_STATE } from './config/global-setup';
 import { BASE, USER_AGENT, LOCALE, TIMEZONE_ID } from './tests/helpers';
 import { pin, baselineRoot } from './scripts/visual-baselines';
 import { readSiteSettings } from './config/site-settings';
+import { categoryMatch } from './scripts/test-categories';
 const platform = readSiteSettings().platform;
 const wooMatch =
   /(?:12-performance|29-content|30-inventory-visual|32-shared-pages|35-seo-inventory|36-buyer-journey|39-a11y-extras|40-a11y-dynamic|41-markets|42-tracking-consent|43-modern-web|44-security-monitoring|37-store-expectations|38-third-party-scripts|34-woocommerce)\.spec\.ts/;
+const selectedCategories = process.env.RUN_CATEGORIES ? process.env.RUN_CATEGORIES.split(',') : [];
+const mobileMatch =
+  /(?:07-mobile|10-visual|11-accessibility|24-keyboard|29-content|30-inventory-visual|32-shared-pages|35-seo-inventory|36-buyer-journey|33-commerce-consistency|40-a11y-dynamic|41-markets|42-tracking-consent|43-modern-web|44-security-monitoring)\.spec\.ts/;
+const selectedCategoryMatch = categoryMatch(selectedCategories, platform === 'woocommerce' ? wooMatch : undefined);
 
 const runDate =
   process.env.TEST_RUN_DATE ||
@@ -25,6 +30,7 @@ export default defineConfig({
   ...(platform === 'woocommerce'
     ? { testMatch: wooMatch }
     : { testIgnore: '**/34-woocommerce.spec.ts' }),
+  ...(selectedCategoryMatch ? { testMatch: selectedCategoryMatch } : {}),
   snapshotPathTemplate: `${reportDir}/visual-reference/{arg}{ext}`,
   updateSnapshots: 'none',
   metadata: { visualBaseline: { site: siteSlug, revision: baseline.revision }, visualRun: runDate },
@@ -96,17 +102,15 @@ export default defineConfig({
     {
       name: 'Mobile Chrome',
       testMatch:
-        platform === 'woocommerce'
-          ? wooMatch
-          : /(?:07-mobile|10-visual|11-accessibility|24-keyboard|29-content|30-inventory-visual|32-shared-pages|35-seo-inventory|36-buyer-journey|33-commerce-consistency|40-a11y-dynamic|41-markets|42-tracking-consent|43-modern-web|44-security-monitoring)\.spec\.ts/,
+        categoryMatch(selectedCategories, platform === 'woocommerce' ? wooMatch : mobileMatch) ||
+        (platform === 'woocommerce' ? wooMatch : mobileMatch),
       use: { ...devices['Pixel 7'] },
     },
     {
       name: 'Mobile Safari',
       testMatch:
-        platform === 'woocommerce'
-          ? wooMatch
-          : /(?:07-mobile|10-visual|11-accessibility|24-keyboard|29-content|30-inventory-visual|32-shared-pages|35-seo-inventory|36-buyer-journey|33-commerce-consistency|40-a11y-dynamic|41-markets|42-tracking-consent|43-modern-web|44-security-monitoring)\.spec\.ts/,
+        categoryMatch(selectedCategories, platform === 'woocommerce' ? wooMatch : mobileMatch) ||
+        (platform === 'woocommerce' ? wooMatch : mobileMatch),
       use: { ...devices['iPhone 13'] },
     },
   ],
