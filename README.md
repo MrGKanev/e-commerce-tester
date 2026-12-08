@@ -56,12 +56,15 @@ Package command names below are container entrypoints: use the Docker `e2e` serv
 # Authorized store runs only; the store file stays read-only in Docker.
 docker compose run --build --rm -T -v "$PWD/sites.json:/app/sites.json:ro" e2e pnpm test:full --project="Desktop Firefox" --project="Desktop Safari"
 docker compose run --build --rm -T -v "$PWD/sites.json:/app/sites.json:ro" e2e pnpm test:pages --project="Mobile Chrome"
+docker compose run --build --rm -T -v "$PWD/sites.json:/app/sites.json:ro" e2e pnpm test --categories=seo,ux --project="Desktop Chrome"
 docker compose run --build --rm -T -v "$PWD/sites.json:/app/sites.json:ro" e2e xvfb-run -a pnpm test:headed
 # Interactive debugging needs a configured display/VNC session inside Docker.
 # See docs/REPORTS.md for Docker report viewing and offline preview export.
 ```
 
 Visual checks compare with an explicitly approved version per store. Review and approve candidates in the control panel; runs never update approval automatically. See [Visual baselines](docs/RUNNING.md#visual-baselines).
+
+Choose multiple **Test categories** in the control panel's Runs form or each scheduled check, or use `--categories=seo,ux,modern-web` with the CLI (default/full mode). Categories select their existing suites and replace the broad mode filter; omit them to keep presets unchanged. UX includes navigation, responsive/mobile, keyboard, accessibility and buyer-journey checks; Modern Web is separately selectable. Overlaps are deduplicated, while existing platform/browser restrictions and setup/teardown remain. [Picker behavior and category mapping](docs/CONTROL-PANEL.md#manual-runs-and-live-activity).
 
 Opt-in script-content, outbound destination and checkout-interface monitoring supports Shopify/WooCommerce with reviewed baselines. See [Security monitoring](docs/SECURITY-MONITORING.md). Persisted diagnostics use a [shared privacy filter](docs/ARTIFACT-PRIVACY.md); raw browser HTML/trace/image artifacts remain sensitive.
 

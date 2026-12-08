@@ -86,6 +86,7 @@ function catalog(reportsDir, sites = []) {
           storeName:
             typeof metadata.data.site?.name === 'string' ? metadata.data.site.name : undefined,
           mode: typeof metadata.data.mode === 'string' ? metadata.data.mode : '',
+          categories: array(metadata.data.selection?.categories).filter(value => typeof value === 'string'),
           status: summary.status,
           passed: count(summary.passed),
           failed: count(summary.failed),

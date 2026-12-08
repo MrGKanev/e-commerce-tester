@@ -177,6 +177,10 @@ test('history preserves missing metrics and calculates the median of measured sa
     JSON.stringify({ stats: { expected: 2, unexpected: 1 } }),
   );
   assert.equal(catalog(root)[0].runs[0].lcp, null);
+  assert.deepEqual(catalog(root)[0].runs[0].categories, []);
+  fs.writeFileSync(path.join(dir, 'run-metadata.json'), JSON.stringify({
+    phase: 'finished', mode: 'full', selection: { categories: ['seo', 'ux', null, 7] },
+  }));
   fs.writeFileSync(
     path.join(dir, 'web-vitals.json'),
     JSON.stringify({
@@ -190,6 +194,7 @@ test('history preserves missing metrics and calculates the median of measured sa
   const run = catalog(root)[0].runs[0];
   assert.equal(run.lcp, 2000);
   assert.equal(run.passRate, 67);
+  assert.deepEqual(run.categories, ['seo', 'ux']);
 });
 test('muting one problem defers its webhook events without hiding failures', async t => {
   const { listIssues, updateIssue } = require('./issues');

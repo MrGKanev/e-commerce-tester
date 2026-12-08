@@ -5,6 +5,7 @@ let data,
   selected = null,
   dirty = false,
   schedulerStatus;
+let testCategories = [];
 const $ = selector => document.querySelector(selector);
 const renderedHTML = new WeakMap();
 function updateHTML(element, html) {
@@ -123,6 +124,17 @@ function selectField(label, path, choices, current, extra = '', wide = false) {
 function checkbox(label, path, value) {
   const id = escapeHTML(`field-${path}`);
   return `<label for="${id}" class="${checkLabelClass}"><input id="${id}" class="${checkboxClass}" type="checkbox" data-path="${escapeHTML(path)}" ${value ? 'checked' : ''}>${escapeHTML(label)}</label>`;
+}
+function categoryOptions(prefix, current = [], jobIndex) {
+  return testCategories.map(category => {
+    const id = `${prefix}-${category.id}`;
+    return `<label for="${escapeHTML(id)}" class="min-h-12 ${checkLabelClass}"><input id="${escapeHTML(id)}" class="${checkboxClass}" type="checkbox" value="${escapeHTML(category.id)}" ${jobIndex === undefined ? 'name="run-category"' : `name="job-category-${jobIndex}" data-job-category="${escapeHTML(category.id)}" data-job="${jobIndex}"`} ${current.includes(category.id) ? 'checked' : ''}>${escapeHTML(category.label)}</label>`;
+  }).join('');
+}
+function selectionLabel(run) {
+  return Array.isArray(run.categories) && run.categories.length
+    ? run.categories.map(id => testCategories.find(category => category.id === id)?.label || id).join(' + ')
+    : run.mode;
 }
 function storeSchedule(site) {
   return (data.scheduler.sites[site.slug] ??= {});
@@ -272,10 +284,10 @@ function renderJob(job, base, index, timezone) {
       `${base}.mode`,
       Object.entries(modes),
       job.mode,
-      '',
+      job.categories?.length ? 'disabled' : '',
       true,
     )}${field('At least (hours between checks)', `${base}.intervalMinutes.0`, job.intervalMinutes[0], 'number', 60)}${field('At most (hours between checks)', `${base}.intervalMinutes.1`, job.intervalMinutes[1], 'number', 60)}${field('Maximum run duration (hours)', `${base}.maxRunMinutes`, job.maxRunMinutes || data.scheduler.maxRunMinutes || 120, 'number', 60)}`,
-  )}${help('The next interval is chosen randomly within this range. Equal values give a fixed interval.')}${group(projects.map(project => `<label class="${checkLabelClass}"><input class="${checkboxClass}" type="checkbox" data-project="${escapeHTML(project)}" data-job="${index}" ${checkedProjects.includes(project) ? 'checked' : ''}>${escapeHTML(project)}</label>`).join(''))}<div class="mt-2"><label class="${checkLabelClass}"><input class="${checkboxClass}" type="checkbox" data-window="${index}" ${window ? 'checked' : ''}>Only start within a time window</label></div>${window ? `<div class="mt-3">${grid(`${field('Window timezone', `${base}.window.timezone`, window.timezone || timezone)}${field('Start time', `${base}.window.start`, window.start, 'time')}${field('End time', `${base}.window.end`, window.end, 'time')}`)}</div>${group(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, d) => `<label class="${checkLabelClass}"><input class="${checkboxClass}" type="checkbox" data-day="${d + 1}" data-job="${index}" ${weekdays.includes(d + 1) ? 'checked' : ''}>${day}</label>`).join(''))}` : ''}<p class="mt-3 text-xs text-slate-600" data-job-status="${escapeHTML(job.id)}"></p></div>`;
+  )}${help('The next interval is chosen randomly within this range. Equal values give a fixed interval.')}<details class="mt-4"><summary class="${summaryClass}"><span>Choose test categories (optional)</span><span data-job-category-summary="${index}">${job.categories?.length ? ` · ${job.categories.length} selected` : ''}</span></summary><fieldset class="mt-3 min-w-0" aria-describedby="job-categories-${index}-help"><legend class="text-sm font-medium text-slate-700">Test categories</legend><p id="job-categories-${index}-help" class="mt-2 text-sm text-slate-600">Selected categories replace the preset and include the existing suites. Leave all unchecked to use What to check. Platform and browser support still apply; no matching suites means no tests, not a broader run.</p>${group(categoryOptions(`job-categories-${index}`, job.categories || [], index))}</fieldset></details>${group(projects.map(project => `<label class="${checkLabelClass}"><input class="${checkboxClass}" type="checkbox" data-project="${escapeHTML(project)}" data-job="${index}" ${checkedProjects.includes(project) ? 'checked' : ''}>${escapeHTML(project)}</label>`).join(''))}<div class="mt-2"><label class="${checkLabelClass}"><input class="${checkboxClass}" type="checkbox" data-window="${index}" ${window ? 'checked' : ''}>Only start within a time window</label></div>${window ? `<div class="mt-3">${grid(`${field('Window timezone', `${base}.window.timezone`, window.timezone || timezone)}${field('Start time', `${base}.window.start`, window.start, 'time')}${field('End time', `${base}.window.end`, window.end, 'time')}`)}</div>${group(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, d) => `<label class="${checkLabelClass}"><input class="${checkboxClass}" type="checkbox" data-day="${d + 1}" data-job="${index}" ${weekdays.includes(d + 1) ? 'checked' : ''}>${day}</label>`).join(''))}` : ''}<p class="mt-3 text-xs text-slate-600" data-job-status="${escapeHTML(job.id)}"></p></div>`;
 }
 function renderPacing(values, base, optional = false) {
   return [
@@ -337,6 +349,10 @@ async function load() {
   const result = await api('/api/config');
   revision = result.revision;
   token = result.token;
+  const selectedCategories = [...document.querySelectorAll('[name="run-category"]:checked')].map(input => input.value);
+  testCategories = result.testCategories || [];
+  $('#run-categories').innerHTML = categoryOptions('run-category', selectedCategories);
+  syncRunCategories();
   data = { sites: result.sites, scheduler: result.scheduler };
   data.scheduler.sites ||= {};
   selected = data.sites.some(site => site.slug === selected)
@@ -465,6 +481,22 @@ $('#editor').addEventListener('change', event => {
     }
   }
   const jobs = storeJobs(site);
+  if (input.dataset.jobCategory) {
+    const job = jobs[Number(input.dataset.job)];
+    const selectedCategories = new Set(job.categories || []);
+    if (input.checked) selectedCategories.add(input.dataset.jobCategory);
+    else selectedCategories.delete(input.dataset.jobCategory);
+    const categories = testCategories.filter(category => selectedCategories.has(category.id)).map(category => category.id);
+    if (categories.length) {
+      job.categories = categories;
+      job.mode = 'full';
+    } else delete job.categories;
+    const mode = document.querySelector(`[data-path="${CSS.escape(`scheduler.sites.${site.slug}.jobs.${input.dataset.job}.mode`)}"]`);
+    mode.value = job.mode;
+    mode.disabled = categories.length > 0;
+    document.querySelector(`[data-job-category-summary="${input.dataset.job}"]`).textContent = categories.length ? ` · ${categories.length} selected` : '';
+    changed();
+  }
   if (input.dataset.window !== undefined) {
     const job = jobs[Number(input.dataset.window)];
     if (input.checked)
@@ -664,7 +696,7 @@ function renderReports() {
   $('#report-list').innerHTML = group.runs
     .map(
       run =>
-        `<button class="block w-52 shrink-0 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 aria-pressed:border-blue-300 aria-pressed:bg-blue-50 aria-pressed:text-blue-800 ${focusRing}" data-report-run="${escapeHTML(run.id)}" aria-pressed="${reportRun === run.id}">${escapeHTML(run.id.replace('_', ' · ').replace(/-(\d{2})-(\d{2})-(\d{3})$/, ':$1:$2.$3'))}<small class="mt-1 block text-xs font-normal text-slate-600">${escapeHTML(run.status.replaceAll('-', ' '))}${run.mode ? ' · ' + escapeHTML(run.mode) : ''}<br>${run.passed} passed · ${run.failed} failed${run.reportUrl ? '' : ' · No HTML report'}</small></button>`,
+        `<button class="block w-52 shrink-0 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 aria-pressed:border-blue-300 aria-pressed:bg-blue-50 aria-pressed:text-blue-800 ${focusRing}" data-report-run="${escapeHTML(run.id)}" aria-pressed="${reportRun === run.id}">${escapeHTML(run.id.replace('_', ' · ').replace(/-(\d{2})-(\d{2})-(\d{3})$/, ':$1:$2.$3'))}<small class="mt-1 block text-xs font-normal text-slate-600">${escapeHTML(run.status.replaceAll('-', ' '))}${run.mode ? ' · ' + escapeHTML(selectionLabel(run)) : ''}<br>${run.passed} passed · ${run.failed} failed${run.reportUrl ? '' : ' · No HTML report'}</small></button>`,
     )
     .join('');
   const run = group.runs.find(run => run.id === reportRun);
@@ -847,6 +879,8 @@ $('#run-profiles').innerHTML = Object.entries(runProfiles)
 $('#run-profiles').addEventListener('change', event => {
   const profile = runProfiles[event.target.value];
   if (!profile) return;
+  document.querySelectorAll('[name="run-category"]').forEach(input => { input.checked = false; });
+  syncRunCategories();
   $('#run-mode').value = profile.mode;
   document.querySelectorAll('[name="run-project"]').forEach(input => {
     input.checked = profile.projects.includes(input.value);
@@ -859,6 +893,15 @@ function clearRunProfile() {
 }
 $('#run-mode').addEventListener('change', clearRunProfile);
 $('#run-projects').addEventListener('change', clearRunProfile);
+function syncRunCategories() {
+  const selected = document.querySelectorAll('[name="run-category"]:checked').length > 0;
+  $('#run-mode').disabled = selected;
+  if (selected) $('#run-mode').value = 'full';
+}
+$('#run-categories').addEventListener('change', () => {
+  syncRunCategories();
+  clearRunProfile();
+});
 function runsMessage(text, error = false) {
   setNotice($('#runs-message'), text, error);
 }
@@ -894,7 +937,7 @@ function runCard(run, action = '', canForce = false) {
   const stop = action
     ? `<button class="${button('danger', 'sm')}" data-run-cancel="${escapeHTML(run.id)}" ${run.status === 'stopping' ? 'disabled' : ''}>${action}</button>`
     : '';
-  return `<article class="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"><button class="min-w-0 flex-1 cursor-pointer rounded-lg px-2 py-1 text-left break-words hover:bg-slate-50 aria-[current=true]:bg-blue-50 ${focusRing}" ${run.id === selectedRun ? 'aria-current="true"' : ''} data-run-select="${escapeHTML(run.id)}"><span class="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">${escapeHTML(run.name || run.site)} · ${escapeHTML(run.mode)} ${badge(run.status, statusTone(run.status))} ${forced}</span><small class="mt-1 block text-xs text-slate-600">${escapeHTML(run.source)} · ${escapeHTML(run.projects.join(', '))}${waiting}</small></button><div class="flex shrink-0 flex-wrap gap-2">${force}${stop}</div></article>`;
+  return `<article class="flex flex-col gap-2 border-b border-slate-200 py-3 last:border-b-0 sm:flex-row sm:items-center sm:justify-between"><button class="min-w-0 flex-1 cursor-pointer rounded-lg px-2 py-1 text-left break-words hover:bg-slate-50 aria-[current=true]:bg-blue-50 ${focusRing}" ${run.id === selectedRun ? 'aria-current="true"' : ''} data-run-select="${escapeHTML(run.id)}"><span class="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-900">${escapeHTML(run.name || run.site)} · ${escapeHTML(selectionLabel(run))} ${badge(run.status, statusTone(run.status))} ${forced}</span><small class="mt-1 block text-xs text-slate-600">${escapeHTML(run.source)} · ${escapeHTML(run.projects.join(', '))}${waiting}</small></button><div class="flex shrink-0 flex-wrap gap-2">${force}${stop}</div></article>`;
 }
 async function refreshRuns() {
   if (runPolling || document.hidden) return;
@@ -919,7 +962,7 @@ async function refreshRuns() {
         .toSorted((a, b) => (a.nextAt || Infinity) - (b.nextAt || Infinity))
         .map(
           job =>
-            `<p class="border-b border-slate-200 py-2 text-sm text-slate-800 last:border-b-0">${escapeHTML(job.site)} · ${escapeHTML(job.mode)}<small class="block text-xs text-slate-600">Next eligible: ${job.nextAt ? escapeHTML(new Date(job.nextAt).toLocaleString()) : 'Waiting for scheduler'}</small></p>`,
+            `<p class="border-b border-slate-200 py-2 text-sm text-slate-800 last:border-b-0">${escapeHTML(job.site)} · ${escapeHTML(selectionLabel(job))}<small class="block text-xs text-slate-600">Next eligible: ${job.nextAt ? escapeHTML(new Date(job.nextAt).toLocaleString()) : 'Waiting for scheduler'}</small></p>`,
         )
         .join('') || emptyNote('No scheduled checks'),
     );
@@ -955,7 +998,7 @@ async function refreshRuns() {
 const eventRowClass =
   'border-b border-slate-100 py-1.5 text-sm break-words text-slate-800 last:border-b-0';
 function renderRunDetails({ run, events, log }) {
-  $('#run-detail-title').textContent = `${run.name || run.site} · ${run.mode} · ${run.status}`;
+  $('#run-detail-title').textContent = `${run.name || run.site} · ${selectionLabel(run)} · ${run.status}`;
   const last = type => events.findLast(event => event.type === type);
   const progress = events.findLast(event => typeof event.total === 'number');
   updateHTML(
@@ -1032,6 +1075,7 @@ $('#run-form').addEventListener('submit', async event => {
       body: JSON.stringify({
         site: $('#run-store').value,
         mode: $('#run-mode').value,
+        categories: [...document.querySelectorAll('[name="run-category"]:checked')].map(input => input.value),
         projects: selectedProjects,
         immediate,
       }),
@@ -1100,7 +1144,7 @@ document.addEventListener('visibilitychange', () => {
 function renderActivity(runs, status, detail) {
   const run = runs.active;
   $('#activity-state').textContent =
-    `${status.healthy ? '● Worker online' : '○ Worker offline'} · ${run ? `${run.name || run.site} · ${run.mode} · ${run.status}` : 'No active run'} · ${runs.pending.length} queued`;
+    `${status.healthy ? '● Worker online' : '○ Worker offline'} · ${run ? `${run.name || run.site} · ${selectionLabel(run)} · ${run.status}` : 'No active run'} · ${runs.pending.length} queued`;
   updateHTML(
     $('#activity-controls'),
     run

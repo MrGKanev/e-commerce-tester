@@ -19,6 +19,7 @@ The page includes:
 - Store details, language and timezone.
 - Per-store enable/pause and multiple checks.
 - Check mode, browsers and random interval bounds.
+- Optional multi-category selection for manual and scheduled runs: SEO, UX, Modern Web and the other existing suite groups.
 - Optional local start windows and weekdays.
 - Shared startup spreading, watchdog and cooldown settings.
 - Shared/per-store request pacing and basic spelling settings.
@@ -56,6 +57,12 @@ Choose a **Quick** (Smoke, Desktop Chrome), **Standard** (all regular checks, De
 
 Run details show **Time & requests by stage**, grouped by browser/spec and sorted by test time. Counts include repeated main-document request attempts (including reloads/redirects), all HTTP browser requests and separately wrapped API calls. Hash-only navigation is not a document request. Measurements are passive and add no store requests. Test durations include hooks/pacing and retries; overlapping durations are not wall-clock time. Setup/teardown outside tests, uninstrumented clients, transferred bytes and cache savings are not measured. Unmeasured attempts are reported explicitly. Full measurements persist in `run-metadata.json`; the live panel uses recent activity and may not show older measurements after they leave the bounded event log.
 
+In **Runs → Test categories**, select one or several existing suite groups, for example **SEO** and **UX**, before submitting. UX includes navigation, mobile/responsive, keyboard, accessibility and buyer-journey suites; **Modern Web** is separately selectable. Category choices replace the Checks preset, so its selector automatically switches to Full and is disabled while categories are selected. This Full value records the run mode; it does not add unrelated suites. Selecting Quick/Standard/Full clears the category checkboxes. With no categories selected, the existing preset behavior is unchanged.
+
+In each store's scheduled check, open **Choose test categories (optional)** for the same selection. Save/reload preserves it, and the closed disclosure shows how many categories are selected. Clear all category checkboxes to re-enable **What to check**. Queue/history, scheduled checks, Activity and report cards display the selected category labels. Selection is recorded in `run-metadata.json` under `selection.categories`.
+
+Categories select complete existing spec files rather than guessing from partial topic tags. Overlapping categories are deduplicated. Existing platform and browser restrictions, configuration skips, pacing, setup/teardown and baseline policies still apply. A category without applicable suites in a chosen platform/browser yields no tests; it never broadens to other categories. The fixed allowlist and suite mapping live in [test-categories.js](../scripts/test-categories.js). Adding a new numbered storefront suite requires updating that mapping; the authored inventory test covers this contract.
+
 The scheduler executes one run at a time. Manual requests use FIFO order and take priority over upcoming scheduled checks after the current run ends. Request pacing, the gap between runs and store cooldowns still apply; the queue shows the eligibility time and reason when waiting. **Remove** cancels a waiting request. **Stop run** interrupts an active manual or scheduled run and closes its runner/browser process group; stopping does not pause future scheduled checks. Deliberate cancellation does not add a failure cooldown.
 
 The **Activity** panel remains visible in Settings, Reports and Runs. It updates every second with the current test, browser, page/API URL and recent steps/results. The Runs detail panel also shows completed/total checks and runner output. Activity is retained after completion, and the latest 50 runs are available in the local control history. Full generated reports remain in Reports. Queued runs survive worker restarts; an active run interrupted by a restart is marked interrupted rather than rerun automatically.
@@ -87,6 +94,8 @@ Configuration saves are validated before writing. Invalid edits leave the previo
 The healthcheck verifies the HTTP service and scheduler heartbeat. The service restarts an exited scheduler after five seconds. Run one control service per state directory; do not run the file-based scheduler concurrently.
 
 ## Development checks
+
+Category picker implementation (2026-12-07): regression tests were authored for allowlist validation, overlap deduplication, real project/platform configuration intersections, queue/worker/CLI/history propagation, saved schedule restoration, keyboard/profile interaction, and desktop/mobile category screenshots. Per the user's implementation-only instruction, none were executed. CSS build, lint/type-check, browser runs and screenshot inspection are deferred. Modern Web Guidance was refreshed and its forms/checkbox recommendations informed the native controls and fieldset/legend grouping. No active service was restarted and no store run was launched.
 
 Run owned loopback fixtures in the isolated Docker validation service:
 

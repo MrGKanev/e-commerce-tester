@@ -112,6 +112,16 @@
               ></select>
             </div>
           </div>
+          <fieldset class="mt-4 min-w-0" aria-describedby="run-categories-help">
+            <legend class="text-sm font-medium text-slate-700">Test categories (optional)</legend>
+            <p id="run-categories-help" class="mt-2 text-sm text-slate-600">
+              Choose one or more categories to run their existing suites. Leave all unchecked to
+              use the Checks preset. Selecting a profile clears categories. Nothing starts until
+              you submit. Store platform and browser support still apply; a selection with no
+              applicable suites reports no tests instead of running unrelated categories.
+            </p>
+            <div id="run-categories" class="mt-2 flex flex-wrap gap-x-5 gap-y-2"></div>
+          </fieldset>
           <fieldset class="mt-4 min-w-0">
             <legend class="text-sm font-medium text-slate-700">Browsers</legend>
             <div id="run-projects" class="mt-2 flex flex-wrap gap-x-5 gap-y-2"></div>
