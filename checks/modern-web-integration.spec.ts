@@ -70,6 +70,12 @@ for (const platform of ['shopify', 'woocommerce'])
     expect(passive.formPurposes.autofillBehaviorVerified).toBe(false);
     expect(passive.resilience.passive).toBe(true);
     expect(passive.components.closedRootsUnobservable).toBe(true);
+    expect(passive.selection).toMatchObject({
+      passive: true,
+      sampledWidgets: 0,
+      keyboardOperationVerified: false,
+      selectionCommitted: false,
+    });
     expect(dialogScroll.coverage.applicable).toBe(false);
     expect(interactions.coverage.selects[0]).toMatchObject({ status: 'observed' });
     expect(widgets.coverage.accordions).toHaveLength(1);

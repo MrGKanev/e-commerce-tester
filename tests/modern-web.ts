@@ -6,6 +6,7 @@
 // Base registry implements observable advisory contracts, not adoption requirements.
 // Only definite broken active descriptions block; upstream sync alone changes no verdict.
 import { inspectDataWidgets } from './modern-web-data-widgets';
+import { inspectSelectionSemantics } from './modern-web-selection';
 import { inspectComponents } from './modern-web-components';
 import { inspectFormPurposes } from './modern-web-forms';
 import { inspectResilience } from './modern-web-resilience';
@@ -467,6 +468,7 @@ export async function inspectModernWeb(page: Page, headers?: Record<string, stri
   const resilience = await inspectResilience(page);
   const components = await inspectComponents(page);
   const dataWidgets = await inspectDataWidgets(page);
+  const selection = await inspectSelectionSemantics(page);
   if (attribution?.initialVisibility === 'visible' && attribution.lcp?.kind === 'image') {
     const element = String(attribution.lcp.element || 'observed LCP image');
     if (attribution.lcp.loading === 'lazy')
@@ -630,6 +632,7 @@ export async function inspectModernWeb(page: Page, headers?: Record<string, stri
     formPurposes: formPurposes.coverage,
     components: { ...components.coverage, observations: components.observations },
     dataWidgets: { ...dataWidgets.coverage, observations: dataWidgets.observations },
+    selection: { ...selection.coverage, observations: selection.observations },
     resilience: { ...resilience.coverage, observations: resilience.observations },
     attribution,
     coverage: {
@@ -649,6 +652,7 @@ export async function inspectModernWeb(page: Page, headers?: Record<string, stri
       ...resilience.findings,
       ...components.findings,
       ...dataWidgets.findings,
+      ...selection.findings,
     ],
   };
 }
