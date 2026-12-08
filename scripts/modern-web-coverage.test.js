@@ -167,3 +167,51 @@ test('partial-topic index rejects missing, stale and duplicate guide membership'
     }).errors.includes('Missing TESTS.md partial-topic index'),
   );
 });
+
+for (const [evidence, expected] of [
+  ['[broken](../tests/%ZZ.ts)', 'Invalid evidence link for two:'],
+  ['[directory](../tests)', 'Missing evidence file for two:'],
+  ['[encoded escape](%2e%2e/%2e%2e/outside.ts)', 'Evidence link escapes repository for two:'],
+  ['[section](#local-section)', 'Missing executable repository evidence for two'],
+]) {
+  test(`coverage evidence rejects ${evidence}`, t => {
+    const input = fixture(t);
+    input.modernWeb = input.modernWeb.replace(input.row('two', 'Partial'), input.row('two', 'Partial', evidence));
+    const result = validateModernWebCoverage(input);
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.some(error => error.startsWith(expected)), result.errors.join('\n'));
+  });
+}
+
+test('encoded local filenames and fragments work with CRLF metadata', t => {
+  const input = fixture(t);
+  fs.writeFileSync(path.join(input.repositoryRoot, 'tests/probe space.ts'), '// fixture assertion');
+  input.modernWeb = input.modernWeb.replace(input.row('two', 'Partial'),
+    input.row('two', 'Partial', '[probe](../tests/probe%20space.ts#bounded-contract)')).replaceAll('\n', '\r\n');
+  input.testsReference = input.testsReference.replaceAll('\n', '\r\n');
+  const result = validateModernWebCoverage(input);
+  assert.equal(result.valid, true, result.errors.join('\n'));
+});
+
+for (const scenario of [
+  { name: 'missing limitation', change: row => row.replace('Explicit bounded contract and remaining gap', ' '), error: 'Missing limitation or exclusion for two' },
+  { name: 'unknown priority', change: row => row.replace('| P1 |', '| P0 |'), error: 'Invalid priority for two: P0' },
+  { name: 'official source with wrong guide slug', change: row => row.replace('/two.md)', '/other.md)'), error: 'Unexpected upstream source for two' },
+]) {
+  test(`coverage metadata rejects ${scenario.name}`, t => {
+    const input = fixture(t);
+    const row = input.row('two', 'Partial');
+    input.modernWeb = input.modernWeb.replace(row, scenario.change(row));
+    const result = validateModernWebCoverage(input);
+    assert.equal(result.valid, false);
+    assert.ok(result.errors.includes(scenario.error), result.errors.join('\n'));
+  });
+}
+
+test('identical duplicate summary counts cannot silently replace the first declaration', t => {
+  const input = fixture(t);
+  input.modernWeb += '\n| Partial | 1 | Duplicate |';
+  const result = validateModernWebCoverage(input);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.includes('Duplicate summary row: Partial'));
+});
