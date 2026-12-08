@@ -105,11 +105,14 @@ All scheduling durations are in **minutes**; request/test pacing is in **millise
 | `pacing`               | Existing base/jitter delays; also supported under `defaults` and per store, with more specific values taking precedence |
 | Job `id`               | Unique stable ID within a store; changing it creates a new schedule                                                     |
 | Job `mode`             | `smoke`, `full`, `pages`, `content`, `visual` or `audit`                                                                |
+| Job `categories`       | Optional unique category IDs, e.g. `["seo", "ux"]`; requires `mode: "full"` and replaces its preset selection with the mapped suites |
 | Job `intervalMinutes`  | Uniform random delay `[minimum, maximum]` after completion; equal values give a fixed interval                          |
 | Job `projects`         | Explicit project names; defaults to `Desktop Chrome`                                                                    |
 | Job `window`           | Optional timezone, ISO weekdays (1 = Monday, 7 = Sunday) and local `start`/`end` times                                  |
 
 An enabled store must have at least one job. There is no built-in smoke/full frequency. You can omit `defaults` and configure each store separately. Unknown store slugs, modes, project names and settings are rejected before store requests.
+
+For category runs, use `"mode": "full", "categories": ["seo", "ux"]` in a job. Omit `categories` or use `[]` for the existing preset behavior. Categories are selected from the shared [suite allowlist](../scripts/test-categories.js), deduplicated and passed explicitly to the runner; they are not arbitrary grep or shell input. Platform/browser support still restricts the result, including an empty intersection. A selected category runs the existing suites, including their configured skips and global hooks. The browser editor sets Full automatically when categories are selected and preserves the choice across saves/reloads. Existing job IDs keep their scheduling/cooldown state.
 
 Windows control **start time**, not completion. `start` is inclusive, `end` exclusive; use same-day `HH:MM` bounds with `start < end`. Overnight windows are not supported. Omitted weekdays allow every day. Timezone conversion accounts for daylight saving transitions. This is an interval scheduler, not cron: a weekly interval constrained to weekends starts at the next eligible weekend window.
 

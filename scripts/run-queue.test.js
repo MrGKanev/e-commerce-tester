@@ -98,7 +98,7 @@ async function setup(t) {
     assert.equal(response.status, 202);
     return (await response.json()).id;
   };
-  return { directory, stateDir, configFile, config, post, origin, start, enqueue };
+  return { directory, stateDir, configFile, config, post, origin, start, enqueue, runnerFile };
 }
 test('manual API validates saved stores, modes, projects and same-origin token', async t => {
   const f = await setup(t);
@@ -117,6 +117,35 @@ test('manual API validates saved stores, modes, projects and same-origin token',
     assert.equal((await f.post('/api/runs', { ...input, ...value })).status, 400);
   await f.enqueue();
   assert.equal(fs.readdirSync(path.join(f.stateDir, 'commands')).length, 1);
+});
+test('category API rejects invalid selections and propagates chosen suites through the worker and history', async t => {
+  const f = await setup(t);
+  const available = await (await fetch(f.origin + '/api/config')).json();
+  assert.ok(available.testCategories.some(category => category.id === 'seo'));
+  assert.ok(available.testCategories.some(category => category.id === 'ux'));
+  const input = { site: 'shop', mode: 'full', projects: ['Desktop Chrome'] };
+  for (const categories of ['seo', null, ['unknown'], ['seo', 'seo'], ['seo|@full'], ['../tests'], ['--config=other.ts']])
+    assert.equal((await f.post('/api/runs', { ...input, categories })).status, 400);
+  assert.equal((await f.post('/api/runs', { ...input, mode: 'smoke', categories: ['seo'] })).status, 400);
+  assert.equal(fs.existsSync(path.join(f.stateDir, 'commands')), false);
+  const response = await f.post('/api/runs', { ...input, categories: ['accessibility', 'ux', 'seo'] });
+  assert.equal(response.status, 202);
+  const { id } = await response.json();
+  const commandDir = path.join(f.stateDir, 'commands');
+  const command = JSON.parse(fs.readFileSync(path.join(commandDir, fs.readdirSync(commandDir)[0])));
+  assert.deepEqual(command.run.categories, ['seo', 'ux', 'accessibility']);
+  assert.deepEqual(command.run.job.categories, command.run.categories);
+  const capturedFile = path.join(f.directory, 'category-arguments.json');
+  fs.writeFileSync(f.runnerFile, `require('node:fs').writeFileSync(${JSON.stringify(capturedFile)}, JSON.stringify(process.argv.slice(2)));`);
+  f.start();
+  await waitFor(() => readQueue(f.stateDir).history.some(run => run.id === id));
+  const args = JSON.parse(fs.readFileSync(capturedFile));
+  assert.equal(args[args.indexOf('--categories') + 1], 'seo,ux,accessibility');
+  assert.equal(args[args.indexOf('--mode') + 1], 'full');
+  assert.ok(args.includes('--project=Desktop Chrome'));
+  const history = (await (await fetch(f.origin + '/api/runs')).json()).history;
+  assert.deepEqual(history.find(run => run.id === id).categories, ['seo', 'ux', 'accessibility']);
+  assert.equal(history.find(run => run.id === id).job, undefined);
 });
 test('one worker preserves FIFO, removes waiting tasks and stops active process groups', async t => {
   const f = await setup(t);

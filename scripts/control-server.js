@@ -8,6 +8,7 @@ const { spawn } = require('node:child_process');
 const { readConfiguration, validateConfiguration } = require('./managed-config');
 const { atomicWrite, loadState } = require('./scheduler');
 const model = require('./scheduler-model');
+const { TEST_CATEGORIES } = require('./test-categories');
 const { catalog } = require('./report-catalog');
 const { compareReports } = require('./monitoring');
 const visual = require('./visual-baselines');
@@ -91,7 +92,7 @@ function createControlServer({
       const url = new URL(request.url, 'http://localhost');
       if (request.method === 'GET' && url.pathname === '/api/config') {
         const { data, revision } = readConfiguration(configFile);
-        return json(response, 200, { ...data, revision, token });
+        return json(response, 200, { ...data, revision, token, testCategories: TEST_CATEGORIES });
       }
       if (
         (request.method === 'PUT' && url.pathname === '/api/config') ||
@@ -278,6 +279,7 @@ function createControlServer({
             site: job.site,
             id: job.id,
             mode: job.mode,
+            ...(job.categories?.length ? { categories: job.categories } : {}),
             nextAt: state.jobs[job.key] ? model.readyAt(state, job, Date.now()) : null,
             lastOutcome: state.jobs[job.key]?.lastOutcome ?? null,
           })),

@@ -121,6 +121,7 @@ async function runChild(job, settings, control) {
       job.site,
       '--mode',
       job.mode,
+      ...(job.categories?.length ? ['--categories', job.categories.join(',')] : []),
       ...job.projects.map(project => `--project=${project}`),
     ];
     const child = spawn(process.execPath, args, {
@@ -198,6 +199,7 @@ async function main(args = process.argv.slice(2), { runnerFile } = {}) {
             site: job.site,
             id: job.id,
             mode: job.mode,
+            ...(job.categories?.length ? { categories: job.categories } : {}),
             projects: job.projects,
             nextAt: state.jobs[job.key]
               ? new Date(model.readyAt(state, job, Date.now())).toISOString()
@@ -453,6 +455,7 @@ async function main(args = process.argv.slice(2), { runnerFile } = {}) {
             site: job.site,
             name: job.site,
             mode: job.mode,
+            ...(job.categories?.length ? { categories: job.categories } : {}),
             projects: job.projects,
             queuedAt: Date.now(),
           };

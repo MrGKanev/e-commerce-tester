@@ -29,7 +29,7 @@ function manualRun(configuration, input) {
     [site.slug]: {
       enabled: true,
       pacing: scheduler.sites?.[site.slug]?.pacing,
-      jobs: [{ id: 'manual', mode: input.mode, projects: input.projects, intervalMinutes: [1, 1] }],
+      jobs: [{ id: 'manual', mode: input.mode, categories: input.categories, projects: input.projects, intervalMinutes: [1, 1] }],
     },
   };
   const job = model.resolveSchedule(scheduler, [site]).jobs[0];
@@ -39,6 +39,7 @@ function manualRun(configuration, input) {
     site: site.slug,
     name: site.name || site.slug,
     mode: job.mode,
+    ...(job.categories?.length ? { categories: job.categories } : {}),
     projects: job.projects,
     queuedAt: Date.now(),
     status: 'queued',

@@ -1,5 +1,6 @@
 'use strict';
 const { createHash } = require('node:crypto');
+const { normalizeCategories } = require('./test-categories');
 const MINUTE = 60000;
 const MODES = ['smoke', 'full', 'pages', 'content', 'visual', 'audit'];
 const PROJECTS = [
@@ -160,7 +161,7 @@ function resolveSchedule(input, sites, { allowEmpty = false } = {}) {
     for (const job of jobs) {
       object(
         job,
-        ['id', 'mode', 'intervalMinutes', 'projects', 'maxRunMinutes', 'window'],
+        ['id', 'mode', 'categories', 'intervalMinutes', 'projects', 'maxRunMinutes', 'window'],
         `job for ${site.slug}`,
       );
       if (
@@ -171,6 +172,9 @@ function resolveSchedule(input, sites, { allowEmpty = false } = {}) {
         throw new Error(`Invalid or duplicate job id for ${site.slug}`);
       ids.add(job.id);
       if (!MODES.includes(job.mode)) throw new Error(`Invalid job mode: ${job.mode}`);
+      const categories = normalizeCategories(job.categories);
+      if (categories.length && job.mode !== 'full')
+        throw new Error('Selected test categories require full mode; categories replace its preset selection');
       const projects = job.projects ?? ['Desktop Chrome'];
       if (
         !Array.isArray(projects) ||
@@ -185,6 +189,7 @@ function resolveSchedule(input, sites, { allowEmpty = false } = {}) {
         origin: site.url,
         id: job.id,
         mode: job.mode,
+        ...(categories.length ? { categories } : {}),
         intervalMinutes: range(job.intervalMinutes, 'intervalMinutes'),
         projects,
         window: resolveWindow(job.window),
