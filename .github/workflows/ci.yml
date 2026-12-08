@@ -40,18 +40,42 @@ jobs:
         run: |
           node -e "if (!require('node:fs').existsSync('/.dockerenv') || process.platform !== 'linux') throw new Error('Checks require Docker on Linux'); console.log(process.version, process.platform, process.arch)"
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
-      - name: Types, lint, unit tests and metadata
-        id: quality
-        run: pnpm check
+      - name: TypeScript
+        id: types
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm type-check
+      - name: Lint
+        id: lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm lint
+      - name: Unit tests
+        id: unit
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm test:unit
+      - name: Pinned toolchain
+        id: toolchain
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm check:toolchain
+      - name: Coverage metadata
+        id: coverage
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm check:modern-web:coverage
       - name: Build CSS
         id: css
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm build:css
       - name: Publish summary
         if: always()
         env:
           RUNTIME_RESULT: ${{ steps.runtime.outcome }}
-          QUALITY_RESULT: ${{ steps.quality.outcome }}
+          INSTALL_RESULT: ${{ steps.install.outcome }}
+          TYPES_RESULT: ${{ steps.types.outcome }}
+          LINT_RESULT: ${{ steps.lint.outcome }}
+          UNIT_RESULT: ${{ steps.unit.outcome }}
+          TOOLCHAIN_RESULT: ${{ steps.toolchain.outcome }}
+          COVERAGE_RESULT: ${{ steps.coverage.outcome }}
           CSS_RESULT: ${{ steps.css.outcome }}
         run: |
           mkdir -p reports/ci
@@ -61,7 +85,12 @@ jobs:
             printf 'Commit: %s\n\n' "$GITHUB_SHA"
             printf '| Check | Result |\n| --- | --- |\n'
             printf '| Docker Linux (%s) | %s |\n' "$RUNNER_ARCH" "$RUNTIME_RESULT"
-            printf '| Types, lint, unit tests, metadata | %s |\n' "$QUALITY_RESULT"
+            printf '| Locked dependencies | %s |\n' "$INSTALL_RESULT"
+            printf '| TypeScript | %s |\n' "$TYPES_RESULT"
+            printf '| Lint | %s |\n' "$LINT_RESULT"
+            printf '| Unit tests | %s |\n' "$UNIT_RESULT"
+            printf '| Pinned toolchain | %s |\n' "$TOOLCHAIN_RESULT"
+            printf '| Coverage metadata | %s |\n' "$COVERAGE_RESULT"
             printf '| CSS build | %s |\n\n' "$CSS_RESULT"
             echo 'Full browser acceptance and cross-browser suites run in local Docker with pnpm check:local.'
             echo 'Use pnpm check:pr to publish their separate results to an open PR; this CI result does not certify browser coverage.'

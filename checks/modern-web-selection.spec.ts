@@ -226,7 +226,7 @@ test('passive selection: supported control element reflection is not a missing I
   await load(page, combo('aria-expanded="true"'));
   const supported = await page.locator('#combo').evaluate(el => {
     if (!('ariaControlsElements' in el)) return false;
-    (el as Element & { ariaControlsElements: Element[] }).ariaControlsElements = [document.getElementById('list')!];
+    el.ariaControlsElements = [document.getElementById('list')!];
     return true;
   });
   const report = await inspectSelectionSemantics(page);
