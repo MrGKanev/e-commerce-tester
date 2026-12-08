@@ -70,6 +70,24 @@ for (const scenario of [
     expect(
       report.findings.some(finding => finding.rule === 'navigation-disclosure-tab-blocked'),
     ).toBe(scenario === 'tab-blocked');
+    if (scenario === 'tab-blocked') {
+      expect(observed).toMatchObject({ keysSent: 2, reason: 'sequential-navigation-unverified' });
+      expect(report.findings[0]).toMatchObject({ severity: 'warning', guide: 'navbar',
+        evidence: { tabCanceled: true, focusStayedOnTrigger: true, observationWindowMs: 200 } });
+    }
+    if (scenario === 'no-escape') {
+      expect(observed).toMatchObject({ keysSent: 3, reason: 'escape-policy-or-restoration-unverified' });
+      await expect(page.locator('#trigger')).toHaveAttribute('aria-expanded', 'true');
+    }
+    if (scenario === 'wrong-return') {
+      expect(observed).toMatchObject({ keysSent: 3, reason: 'focus-return-unverified',
+        restoration: { status: 'not-restored' } });
+      await expect(page.locator('#outside')).toBeFocused();
+    }
+    expect(report.findings.map(finding => finding.rule)).toEqual(
+      scenario === 'tab-blocked' ? ['navigation-disclosure-tab-blocked']
+        : scenario === 'wrong-return' ? ['navigation-disclosure-focus-return'] : [],
+    );
     expect(
       await page.evaluate(() => (window as unknown as { linkActivated?: boolean }).linkActivated),
     ).toBeUndefined();
