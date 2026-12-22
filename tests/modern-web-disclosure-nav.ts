@@ -71,13 +71,21 @@ export async function inspectDisclosureNavigation(page: Page) {
         const refs = button.getAttribute('aria-controls');
         let retainedLinks: HTMLAnchorElement[] | null = null;
         let linkSignatures: string[] = [];
+        let linkAncestors: Element[][] = [];
         const navLinks = () => (nav ? [...nav.querySelectorAll<HTMLAnchorElement>('a[href]')] : []);
+        const ancestors = (link: HTMLAnchorElement): Element[] | null => {
+          const chain: Element[] = [];
+          for (let node = link.parentElement; node && node !== nav; node = node.parentElement) {
+            if (chain.length === 50) return null;
+            chain.push(node);
+          }
+          return nav && (chain.at(-1)?.parentElement ?? link.parentElement) === nav ? chain : null;
+        };
         const signature = (link: HTMLAnchorElement) =>
           JSON.stringify([
             link.getAttribute('href'),
             link.getAttribute('tabindex'),
             link.getAttribute('role'),
-            link.parentElement === nav,
           ]);
         const rendered = (element: Element | null) => {
           if (!element) return false;
@@ -168,8 +176,11 @@ export async function inspectDisclosureNavigation(page: Page) {
           retainLinks: () => {
             const links = navLinks();
             if (!links.length || links.length > 50) return false;
+            const chains = links.map(ancestors);
+            if (chains.some(chain => chain === null)) return false;
             retainedLinks = links;
             linkSignatures = links.map(signature);
+            linkAncestors = chains as Element[][];
             return true;
           },
           stableLinks: () => {
@@ -177,10 +188,12 @@ export async function inspectDisclosureNavigation(page: Page) {
             return Boolean(
               retainedLinks &&
               links.length === retainedLinks.length &&
-              links.every(
-                (link, index) =>
-                  link === retainedLinks![index] && signature(link) === linkSignatures[index],
-              ),
+              links.every((link, index) => {
+                const chain = ancestors(link);
+                return link === retainedLinks![index] && signature(link) === linkSignatures[index] &&
+                  chain !== null && chain.length === linkAncestors[index].length &&
+                  chain.every((element, depth) => element === linkAncestors[index][depth]);
+              }),
             );
           },
           captureFocus: () => {

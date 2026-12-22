@@ -1,5 +1,9 @@
 # Test Cases
 
+## Navigation link ancestry safety — 2026-12-22
+
+The disclosure inspector now retains the parent chain of each sampled navigation link and stops as unverified when a link or its wrapper is reparented. Chains are limited to 50 intermediate elements per link; a deeper chain stops the sample before Tab. The locally owned navigation specs passed 360 executions across five Docker browser profiles, including direct-link and wrapper movement and 50/51 depth boundaries. Changes between snapshots and unrelated application state remain unverified. [Scope and sources](MODERN-WEB.md#navigation-link-ancestry-safety--2026-12-22).
+
 ## Navigation open-state safety — 2026-12-22
 
 The disclosure inspector now checks that the navigation remains visible, expanded and settled before sending Tab or Escape. After Tab, a changed or invalid expanded state stops the sample as unverified, without an extra Escape or a blocked-Tab warning. Reported expanded state is limited to true, false, missing or invalid; arbitrary attribute text is not retained. The owned navigation and ownership fixtures passed all 340 executions across five Docker browser profiles. These sampled checks do not exclude later changes or establish behavior in real stores. [Scope and sources](MODERN-WEB.md#navigation-open-state-safety--2026-12-22).

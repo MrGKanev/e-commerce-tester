@@ -40,6 +40,40 @@ async function stats(page: Page) {
   }).navigationCalibration);
 }
 
+for (const mutation of ['link', 'wrapper']) {
+  test(`navigation ownership: moving a retained ${mutation} between wrappers stops before Escape`, async ({ page }) => {
+    const isolation = await load(page, `
+      const one=document.createElement('div'),two=document.createElement('div'),inner=document.createElement('div');
+      nav.prepend(one,two);one.append(inner);inner.append(nav.querySelector('a'));
+      document.addEventListener('keydown',event=>{if(event.key==='Tab'){
+        ${mutation === 'link' ? "two.append(inner.querySelector('a'));" : 'two.append(inner);'}
+      }});`);
+    const report = await inspectDisclosureNavigation(page);
+    expect(report.observations[0]).toMatchObject({ status: 'unverified', keysSent: 2,
+      reason: 'sequential-navigation-unverified' });
+    expect(report.findings).toEqual([]);
+    expect(await stats(page)).toEqual({ activations: 1, linksActivated: 0, keys: ['Enter', 'Tab'] });
+    await expect(page.locator('#trigger')).toHaveAttribute('aria-expanded', 'true');
+    expect(isolation.requests()).toBe(1);
+    expect(isolation.guard.counts()).toEqual({ blockedRequests: 0, blockedSockets: 0 });
+    expect(JSON.stringify(report)).not.toContain('private-');
+  });
+}
+
+for (const depth of [50, 51]) {
+  test(`navigation ownership: ancestor depth ${depth} respects the bounded sample`, async ({ page }) => {
+    await load(page, `let parent=nav;const link=nav.querySelector('a');
+      for(let i=0;i<${depth};i++){const wrapper=document.createElement('div');parent.append(wrapper);parent=wrapper;}
+      parent.append(link);`);
+    const report = await inspectDisclosureNavigation(page);
+    expect(report.observations[0]).toMatchObject(depth === 50
+      ? { status: 'observed', keysSent: 3 }
+      : { status: 'unverified', keysSent: 1, reason: 'opening-or-navigation-unverified' });
+    expect(report.findings).toEqual([]);
+    expect((await stats(page)).keys).toEqual(depth === 50 ? ['Enter', 'Tab', 'Escape'] : ['Enter']);
+  });
+}
+
 for (const scenario of [
   { name: 'form-associated button', setup: "const form=document.createElement('form');form.id='form';document.body.append(form);button.setAttribute('form','form');" },
   { name: 'ARIA disabled trigger', setup: "button.setAttribute('aria-disabled','true');" },
