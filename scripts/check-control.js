@@ -267,6 +267,26 @@ const { digest, approved } = require('./visual-baselines');
       await page.locator('#refresh-reports').click();
       await expect(page.locator('#monitoring-history')).toContainText(text);
     }
+    fs.writeFileSync(notificationFile, JSON.stringify({ status: 'unverified', failureKind: 'record-missing', pendingCount: 1 }));
+    await page.locator('#refresh-reports').click();
+    await expect(page.locator('#monitoring-history')).toContainText('delivery record is missing');
+    await expect(page.locator('#monitoring-history')).toContainText('This run will not resend it');
+    if (process.env.CONTROL_SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.CONTROL_SCREENSHOT_DIR, { recursive: true });
+      const previousViewport = page.viewportSize();
+      for (const [name, size] of [['desktop', { width: 1280, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
+        await page.setViewportSize(size);
+        const status = page.locator('#monitoring-history p').filter({ hasText: 'Notification delivery:' });
+        await status.scrollIntoViewIfNeeded();
+        await page.evaluate(() => window.scrollBy(0, 200));
+        const statusBox = await status.boundingBox();
+        const activityBox = await page.locator('#activity-dock').boundingBox();
+        assert.ok(statusBox && activityBox && statusBox.y + statusBox.height <= activityBox.y,
+          'Notification status must be readable above persistent Activity');
+        await page.screenshot({ path: path.join(process.env.CONTROL_SCREENSHOT_DIR, `missing-record-${name}.png`) });
+      }
+      if (previousViewport) await page.setViewportSize(previousViewport);
+    }
     fs.writeFileSync(notificationFile, JSON.stringify({ status: 'failed', failureKind: 'http-response', httpStatus: 429 }));
     await page.locator('#refresh-reports').click();
     await expect(page.locator('#monitoring-history')).toContainText('HTTP 429');

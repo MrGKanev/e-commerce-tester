@@ -1239,7 +1239,9 @@ function renderMonitoringHistory(group, run) {
     ['no-response', 'No usable response was available; the receiver may have processed the request. Events remain queued; a later retry may duplicate them.'],
     ['state-save', 'The webhook accepted the request, but the delivery state could not be saved. A later retry may duplicate it.'],
   ]);
-  const deliveryDetails = notification.status === 'delivered'
+  const deliveryDetails = notification.status === 'unverified' && notification.failureKind === 'record-missing'
+    ? 'The delivery record is missing; the receiver may already have processed the request. This run will not resend it.'
+    : notification.status === 'delivered'
     ? 'The webhook accepted the request; human acknowledgement is not verified.'
     : notification.status === 'failed'
       ? failureDetails.get(notification.failureKind) || 'Delivery failed; the cause was not recorded.' : '';

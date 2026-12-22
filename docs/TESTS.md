@@ -1,5 +1,9 @@
 # Test Cases
 
+## Missing notification record recovery — 2026-12-22
+
+When the last processed run is invoked again and its notification record is absent, monitoring recreates an `unverified` record with the persisted pending count without sending another request. Local receiver fixtures exercise both accepted and lost responses, preserving pending state and leaving existing records untouched. The panel explains that the earlier request may have been processed. This does not automatically retry the same run or prove human acknowledgement. [Details](MONITORING.md#change-notifications).
+
 ## Notification delivery diagnostics — 2026-12-22
 
 Monitoring retains failed events for the next comparable run and records whether configuration was invalid, a non-success HTTP response was received, no usable response was available, or delivery-state persistence failed after acceptance. The Reports panel presents the reason and the possibility of duplicate processing; an accepted HTTP request does not verify human acknowledgement. Owned receiver fixtures cover HTTP 429, a request observed before the connection drops, later retry, invalid configuration and state-write failure. No real channel was contacted. The complete on-call delivery and acknowledgement contract in [TODO 20](../todo.md) remains open. [Monitoring behavior](MONITORING.md#change-notifications).

@@ -199,6 +199,42 @@ test('notification records accepted response when saving delivery state fails', 
   const stateFile = fs.readdirSync(stateDir).find(name => name.endsWith('.json'));
   assert.equal(JSON.parse(fs.readFileSync(path.join(stateDir, stateFile))).pending.length, 1);
 });
+test('a missing notification record is marked unverified without resending the same run', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'notification-missing-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let mode = 'accepted';
+  let requests = 0;
+  const server = http.createServer((request, response) => {
+    requests++;
+    request.resume();
+    request.on('end', () => {
+      if (mode === 'lost') return request.socket.destroy();
+      response.writeHead(204); response.end();
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const env = { MONITORING_WEBHOOK_URL: `http://127.0.0.1:${server.address().port}/` };
+  for (const [site, initialMode, pendingCount] of [['accepted', 'accepted', 0], ['lost', 'lost', 1]]) {
+    mode = initialMode;
+    const dir = path.join(root, site, 'one');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'run-metadata.json'), JSON.stringify({
+      phase: 'finished', mode: 'smoke', site: { slug: site }, scenarios: [scenario('failed')],
+    }));
+    await processRun(dir, { enabled: true }, env);
+    const file = path.join(dir, 'notifications.json');
+    fs.unlinkSync(file);
+    const before = requests;
+    await processRun(dir, { enabled: true }, env);
+    assert.deepEqual(JSON.parse(fs.readFileSync(file)), {
+      status: 'unverified', failureKind: 'record-missing', pendingCount,
+    });
+    assert.equal(requests, before);
+    await processRun(dir, { enabled: true }, env);
+    assert.equal(requests, before);
+  }
+});
 test('script drift uses a successful inventory and preserves its baseline when collection is skipped', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'script-drift-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

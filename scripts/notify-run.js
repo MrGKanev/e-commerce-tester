@@ -21,8 +21,19 @@ async function processRun(runDir, options = {}, env = process.env) {
   const stateFile = path.join(runDir, '..', '.monitoring', key + '.json');
   const previous = read(stateFile, {});
   const run = path.basename(runDir);
+  const notificationFile = path.join(runDir, 'notifications.json');
   const { state, events } = transition(previous, summary, run);
-  if (previous.run === run) return;
+  if (previous.run === run) {
+    // The process may have stopped before recording the outcome. Never resend
+    // this run: the receiver may already have processed the request.
+    if (!fs.existsSync(notificationFile))
+      write(notificationFile, {
+        status: 'unverified',
+        failureKind: 'record-missing',
+        pendingCount: Array.isArray(previous.pending) ? previous.pending.length : null,
+      });
+    return;
+  }
   const scripts = read(path.join(runDir, 'third-party-scripts.json'), null);
   if (
     scripts?.complete &&
@@ -111,7 +122,7 @@ async function processRun(runDir, options = {}, env = process.env) {
       }
     }
   }
-  write(path.join(runDir, 'notifications.json'), delivery);
+  write(notificationFile, delivery);
 }
 if (require.main === module)
   processRun(process.argv[2], JSON.parse(process.env.NOTIFICATION_SETTINGS || '{}')).catch(
