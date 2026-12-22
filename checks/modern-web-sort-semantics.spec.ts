@@ -111,15 +111,18 @@ for (const attribute of ['hidden', 'inert', 'aria-hidden="true"'])
   });
 
 test('table sort advisory is attached through the shared passive entry', async ({ page }, info) => {
-  await load(page, table('<th id="private-header-id" aria-sort="private-value">Header</th>'));
+  await load(page, table('<th id="private-header-id" aria-sort="private-value"><button aria-sort="private-button-value">Header</button></th>'));
   const report = await inspectModernWeb(page);
   await attachModernWeb(report, info);
   expect(report.findings).toEqual(expect.arrayContaining([
     expect.objectContaining({ rule: 'table-sort-state', severity: 'warning' }),
+    expect.objectContaining({ rule: 'table-sort-header', severity: 'warning', evidence: expect.objectContaining({ nativeButton: true }) }),
   ]));
   expect(report.dataWidgets.observations.tables[0].sorting.behaviorVerified).toBe(false);
   const attachment = info.attachments.find(item => item.name === 'modern-web.json');
   expect(attachment?.body?.toString()).toContain('table-sort-state');
+  expect(attachment?.body?.toString()).toContain('table-sort-header');
+  expect(attachment?.body?.toString()).not.toContain('private-button-value');
   expect(attachment?.body?.toString()).not.toContain('private-value');
 });
 
@@ -249,7 +252,6 @@ test('passive table sorting: independent state/header/cardinality advisories all
 
 for (const scenario of [
   { name: 'non-native ARIA table', body: '<div role="table"><div role="row"><div role="columnheader" aria-sort="private-invalid">Header</div></div></div>' },
-  { name: 'sort state on a button instead of its cell', body: table('<th><button type="button" aria-sort="private-invalid">Header</button></th>') },
   { name: 'presentation table', body: table('<th aria-sort="private-invalid">Header</th>', 'role="presentation"') },
   { name: 'none-role table', body: table('<th aria-sort="private-invalid">Header</th>', 'role="none"') },
 ]) {
@@ -257,9 +259,36 @@ for (const scenario of [
     await load(page, scenario.body);
     const report = await inspectDataWidgets(page);
     expect(report.findings.filter(item => item.rule.startsWith('table-sort-'))).toEqual([]);
-    if (scenario.name === 'sort state on a button instead of its cell')
-      expect(report.observations.tables[0].sorting).toMatchObject({ observations: [],
-        scope: 'rendered-native-table-cell-attributes', behaviorVerified: false, accessibilityTreeVerified: false });
-    else expect(report.observations.tables).toEqual([]);
+    expect(report.observations.tables).toEqual([]);
   });
 }
+
+test('passive table sorting: direct native button with sort state is reported without activation or private evidence', async ({ page }) => {
+  const isolation = await load(page, table('<th><button id="private-button" type="button" aria-sort="private-value">private-label</button></th>'));
+  const before = await page.locator('body').innerHTML();
+  const report = await inspectDataWidgets(page);
+  const findings = report.findings.filter(item => item.rule === 'table-sort-header');
+  expect(findings).toHaveLength(1);
+  expect(findings[0]).toMatchObject({ severity: 'warning', evidence: { nativeButton: true, directHeaderChild: true } });
+  expect(report.observations.tables[0].sorting).toMatchObject({ misplacedSortButtons: 1, activeSortHeaders: 0 });
+  expect(JSON.stringify(findings)).not.toContain('private-');
+  expect(await page.locator('body').innerHTML()).toBe(before);
+  await expect(page.locator('#prior')).toBeFocused();
+  expect(await page.evaluate(() => (window as unknown as { sortActions: number }).sortActions)).toBe(0);
+  expect(isolation.requests()).toBe(1);
+});
+
+test('passive table sorting: valid header state and ambiguous or hidden buttons do not create button warnings', async ({ page }) => {
+  await load(page, table('<th aria-sort="ascending"><button type="button">Sort</button><button role="columnheader" aria-sort="descending">Other</button><button hidden aria-sort="ascending">Hidden</button></th>'));
+  const report = await inspectDataWidgets(page);
+  expect(report.findings.filter(item => item.rule === 'table-sort-header')).toEqual([]);
+  expect(report.observations.tables[0].sorting).toMatchObject({ misplacedSortButtons: 0, activeSortHeaders: 1 });
+});
+
+test('passive table sorting: direct-child budget reports truncation without inspecting later buttons', async ({ page }) => {
+  await load(page, table(`<th>${'<span></span>'.repeat(200)}<button aria-sort="ascending">Late</button></th>`));
+  const report = await inspectDataWidgets(page);
+  expect(report.observations.tables[0].sorting).toMatchObject({ misplacedSortButtons: 0,
+    sortButtonChildrenSampled: 200, sortButtonChildrenTruncated: true });
+  expect(report.findings.filter(item => item.rule === 'table-sort-header')).toEqual([]);
+});

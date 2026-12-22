@@ -1068,6 +1068,32 @@ export async function inspectDataWidgets(page: Page) {
           active: header && validState && state !== 'none' };
       });
       const activeSortHeaders = sorting.filter(item => 'active' in item && item.active).length;
+      // Inspect a bounded number of direct children of sampled semantic headers.
+      // A native button cannot carry the header's aria-sort state; do not infer
+      // effective roles for explicitly repurposed buttons or ambiguous headers.
+      const sortButtonChildLimit = 200;
+      let sortButtonChildrenSampled = 0;
+      let sortButtonChildrenTruncated = false;
+      let misplacedSortButtons = 0;
+      for (const cell of cells) {
+        const role = cell.getAttribute('role')?.trim() || null;
+        if (!sortScopeKnown || !(role === 'columnheader' || role === 'rowheader' ||
+          (role === null && cell.localName === 'th'))) continue;
+        for (let child = cell.firstElementChild; child; child = child.nextElementSibling) {
+          if (sortButtonChildrenSampled === sortButtonChildLimit) {
+            sortButtonChildrenTruncated = true;
+            break;
+          }
+          sortButtonChildrenSampled++;
+          if (child.localName !== 'button' || child.getAttribute('role')?.trim() ||
+            !child.hasAttribute('aria-sort') || !visible(child)) continue;
+          misplacedSortButtons++;
+          add('table-sort-header', 'sortable-table', child, {
+            nativeButton: true, directHeaderChild: true, computedAccessibilityStateVerified: false,
+          }, 'Put aria-sort on the semantic column or row header rather than its button; verify the actual order separately.', true);
+        }
+        if (sortButtonChildrenTruncated) break;
+      }
       if (activeSortHeaders > 1)
         add('table-sort-multiple', 'sortable-table', table, {
           activeSortHeaders, sampledCells: sampledCells.length,
@@ -1099,6 +1125,9 @@ export async function inspectDataWidgets(page: Page) {
         sorting: {
           observations: sorting,
           activeSortHeaders,
+          misplacedSortButtons,
+          sortButtonChildrenSampled,
+          sortButtonChildrenTruncated,
           cellsTruncated: ownCells.length > cellLimit,
           behaviorVerified: false,
           comparatorVerified: false,

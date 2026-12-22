@@ -1,5 +1,9 @@
 # Test Cases
 
+## Sort state on header buttons — 2026-12-22
+
+The passive table inspector now emits the existing `table-sort-header` warning when a rendered, directly nested native button on a sampled semantic header carries `aria-sort`. It scans at most 200 direct children per table and reports truncation; ambiguous roles, wrapped descendants and unsampled content remain unverified. No control is activated and values and labels are excluded from evidence. The owned sort semantics, keyboard and data-widget specs passed 445 executions across five Docker browser profiles. The shared attachment fixture verifies propagation and redaction. [Rule scope, sources and limitations](MODERN-WEB.md#sort-state-on-header-buttons--2026-12-22).
+
 ## Field announcement fixture calibration — 2026-12-22
 
 All 135 executions of the 27 owned field announcement and asynchronous ownership cases passed across five Docker browser profiles. They cover live-region mutations, the 20-record bound, queued changes to the field and observer cleanup. DOM mutation does not prove a field caused an announcement or that assistive technology spoke it; real speech and safe live-store submission remain unverified. No production rule or guide classification changed. [Scope and remaining work](MODERN-WEB.md#field-announcement-fixture-calibration--2026-12-22).
