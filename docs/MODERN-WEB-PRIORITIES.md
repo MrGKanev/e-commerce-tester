@@ -10,6 +10,7 @@ The checkmarks apply to these bounded fixture tasks, not to the whole guide or r
 
 - [x] Owned session and origin calibration: 385 executions. [Evidence](MODERN-WEB.md#session-and-origin-fixture-calibration--2026-12-22)
 - [x] Sort state on direct header buttons and owned sort calibration: 445 executions. [Evidence](MODERN-WEB.md#sort-state-on-header-buttons--2026-12-22)
+- [x] Navigation open-state safety and report redaction: 340 executions. [Evidence](MODERN-WEB.md#navigation-open-state-safety--2026-12-22)
 - [x] Navigation disclosure and ownership: 320 executions. [Evidence](MODERN-WEB.md#navigation-ownership-fixture-calibration--2026-12-22)
 - [x] Required-field announcement and asynchronous ownership: 135 executions. [Evidence](MODERN-WEB.md#field-announcement-fixture-calibration--2026-12-22)
 - [x] IME search and textarea shortcuts: 220 executions. [Evidence](MODERN-WEB.md#autoplay-and-ime-shortcut-calibration--2026-12-22)

@@ -139,9 +139,11 @@ export async function inspectDisclosureNavigation(page: Page) {
           state: () => {
             const active = document.activeElement;
             const links = navLinks().filter(link => rendered(link) && link.tabIndex >= 0);
+            const expanded = button.getAttribute('aria-expanded');
             return {
               safe: safe(),
-              expanded: button.getAttribute('aria-expanded'),
+              expanded: expanded === 'true' || expanded === 'false' || expanded === null
+                ? expanded : 'invalid',
               visible: rendered(target),
               triggerFocused: active === button,
               focusInNavigation: Boolean(active && nav?.contains(active)),
@@ -216,6 +218,9 @@ export async function inspectDisclosureNavigation(page: Page) {
           !(await owner!.evaluate(value => value.hasFocus()))
         )
           throw new Error('focus-owner-changed');
+        if (key !== 'Enter' &&
+          (!current.visible || current.expanded !== 'true' || current.transitioning))
+          throw new Error('navigation-open-state-changed');
         if (key !== 'Enter' && !(await owner!.evaluate(value => value.stableLinks())))
           throw new Error('navigation-links-changed');
         keysSent++;
@@ -248,9 +253,12 @@ export async function inspectDisclosureNavigation(page: Page) {
       }
       const moved = await press('Tab');
       const linksStable = await owner.evaluate(value => value.stableLinks());
-      if (moved.browserFocus || !moved.focusIsLink || moved.transitioning || !linksStable) {
+      if (!moved.visible || moved.expanded !== 'true' || moved.browserFocus ||
+        !moved.focusIsLink || moved.transitioning || !linksStable) {
         if (
           linksStable &&
+          moved.visible &&
+          moved.expanded === 'true' &&
           opened.triggerFocused &&
           moved.triggerFocused &&
           !moved.transitioning &&

@@ -1,5 +1,9 @@
 # Test Cases
 
+## Navigation open-state safety — 2026-12-22
+
+The disclosure inspector now checks that the navigation remains visible, expanded and settled before sending Tab or Escape. After Tab, a changed or invalid expanded state stops the sample as unverified, without an extra Escape or a blocked-Tab warning. Reported expanded state is limited to true, false, missing or invalid; arbitrary attribute text is not retained. The owned navigation and ownership fixtures passed all 340 executions across five Docker browser profiles. These sampled checks do not exclude later changes or establish behavior in real stores. [Scope and sources](MODERN-WEB.md#navigation-open-state-safety--2026-12-22).
+
 ## Session and origin fixture calibration — 2026-12-22
 
 The owned session analytics and origin/message specs passed all 385 executions across five Docker browser profiles. Synthetic lifecycle cases exercise consent, fallback, cancellation and controlled requests; origin fixtures exercise URL parsing and locally owned messaging peers. These are fixture contracts, not production telemetry or a live-store verdict. Actual OS termination, native delivery, opaque identity across navigation and live messaging remain unverified. No production rule or guide classification changed. [Scope and limitations](MODERN-WEB.md#session-and-origin-fixture-calibration--2026-12-22).

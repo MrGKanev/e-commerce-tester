@@ -144,6 +144,39 @@ for (const scenario of [
   });
 }
 
+for (const scenario of [
+  { name: 'collapsed state', mutation: "button.setAttribute('aria-expanded','false');", expected: 'false' },
+  { name: 'removed state', mutation: "button.removeAttribute('aria-expanded');", expected: null },
+  { name: 'invalid state', mutation: "button.setAttribute('aria-expanded','private-invalid');", expected: 'private-invalid' },
+]) {
+  test(`navigation open state: ${scenario.name} during Tab stops before Escape`, async ({ page }) => {
+    const isolation = await load(page, `document.addEventListener('keydown',event=>{
+      if(event.key==='Tab')queueMicrotask(()=>{${scenario.mutation}});
+    });`);
+    const report = await inspectDisclosureNavigation(page);
+    expect(report.observations[0]).toMatchObject({ status: 'unverified', keysSent: 2,
+      reason: 'sequential-navigation-unverified' });
+    expect(report.findings).toEqual([]);
+    expect(await stats(page)).toEqual({ activations: 1, linksActivated: 0, keys: ['Enter', 'Tab'] });
+    expect(await page.locator('#trigger').getAttribute('aria-expanded')).toBe(scenario.expected);
+    await expect(page.locator('#private-nav')).toBeVisible();
+    expect(isolation.requests()).toBe(1);
+    expect(isolation.guard.counts()).toEqual({ blockedRequests: 0, blockedSockets: 0 });
+    expect(JSON.stringify(report)).not.toContain('private-invalid');
+  });
+}
+
+test('navigation open state: canceled Tab with changed state does not create an advisory', async ({ page }) => {
+  await load(page, `document.addEventListener('keydown',event=>{
+    if(event.key==='Tab'){event.preventDefault();button.setAttribute('aria-expanded','false');}
+  });`);
+  const report = await inspectDisclosureNavigation(page);
+  expect(report.observations[0]).toMatchObject({ status: 'unverified', keysSent: 2,
+    reason: 'sequential-navigation-unverified' });
+  expect(report.findings).toEqual([]);
+  expect((await stats(page)).keys).toEqual(['Enter', 'Tab']);
+});
+
 test('navigation candidate limit never falls through from an excluded first trigger', async ({ page }) => {
   await load(page, `button.setAttribute('aria-disabled','true');
     const later=button.cloneNode(true);later.id='later';later.removeAttribute('aria-disabled');button.after(later);
