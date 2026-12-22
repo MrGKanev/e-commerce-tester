@@ -19,7 +19,7 @@ The offline reporting config uses the same staging/publication path. Other custo
 
 ## Rate-limit markers
 
-New HTTP 429 marker files retain only the observed `Retry-After` header and timestamp; they no longer contain the request URL, path or query. The original URL is still used in memory to check the store origin. This does not rewrite existing markers, Playwright artifacts, server logs or other reports. `Retry-After` remains an untrusted, unfiltered response header and may itself contain sensitive data; treat these files and backups as sensitive. The scheduler continues to consume the same timing fields.
+New HTTP 429 marker files retain only an observation timestamp and a normalized absolute `Retry-After` deadline; they no longer contain the request URL, path, query or raw response-header text. Numeric delays are rounded up to the next millisecond; parseable dates are converted to ISO timestamps, while invalid or unrepresentable values become null and use the scheduler’s configured backoff. The original URL is still used in memory to check the store origin. Existing markers, Playwright artifacts, server logs and other reports are not rewritten; treat them and backups as sensitive. The scheduler continues to consume the same fields, including old numeric markers.
 
 ## Redaction and retained identity
 

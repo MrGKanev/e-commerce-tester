@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from '../tests/fixtures';
 import { createServer, type Server } from 'node:http';
 import fs from 'node:fs';
-import { RATE_LIMIT_FILE, paceAPI, paceContext, isLimited, assertNotLimited, runTraffic } from '../tests/pacing';
+import { RATE_LIMIT_FILE, paceAPI, paceContext, isLimited, assertNotLimited, recordRateLimit, runTraffic } from '../tests/pacing';
 
 let server: Server;
 const requests: number[] = [];
@@ -69,7 +69,7 @@ test('rate-limit marker retains retry timing without recording the request URL',
     expect(response.status()).toBe(429);
     const contents = fs.readFileSync(RATE_LIMIT_FILE, 'utf8');
     const marker = JSON.parse(contents);
-    expect(marker.retryAfter).toBe('60');
+    expect(Date.parse(marker.retryAfter) - Date.parse(marker.time)).toBe(60_000);
     expect(Number.isFinite(Date.parse(marker.time))).toBe(true);
     expect(Object.keys(marker).sort()).toEqual(['retryAfter', 'time']);
     expect(contents).not.toContain('private-canary-value');
@@ -80,12 +80,36 @@ test('rate-limit marker retains retry timing without recording the request URL',
   }
 });
 
+test('rate-limit marker normalizes supported retry deadlines and rejects raw header text', async () => {
+  try {
+    for (const [header, expected] of [
+      ['0.0001', 'delta'],
+      ['Wed, 01 Jan 2031 00:00:00 GMT', 'date'],
+      ['private-header-canary', 'invalid'],
+      ['9'.repeat(400), 'invalid'],
+    ]) {
+      recordRateLimit(429, `${origin}/private-path?token=private-query`, header);
+      const contents = fs.readFileSync(RATE_LIMIT_FILE, 'utf8');
+      const marker = JSON.parse(contents);
+      expect(contents).not.toContain('private-');
+      if (expected === 'delta')
+        expect(Date.parse(marker.retryAfter) - Date.parse(marker.time)).toBe(1);
+      else if (expected === 'date')
+        expect(Date.parse(marker.retryAfter)).toBe(Date.parse(header));
+      else expect(marker.retryAfter).toBeNull();
+    }
+  } finally {
+    fs.rmSync(RATE_LIMIT_FILE, { force: true });
+  }
+});
+
 test('records Retry-After and blocks requests after HTTP 429', async ({ browser, request }) => {
   test.fail(true, 'The automatic guard must mark a rate-limited test as failed');
   paceAPI(request);
   await request.get(`${origin}/limited`);
   expect(isLimited()).toBe(true);
-  expect(JSON.parse(fs.readFileSync(RATE_LIMIT_FILE, 'utf8')).retryAfter).toBe('60');
+  const marker = JSON.parse(fs.readFileSync(RATE_LIMIT_FILE, 'utf8'));
+  expect(Date.parse(marker.retryAfter) - Date.parse(marker.time)).toBe(60_000);
   const count = requests.length;
   await expect(request.post(origin)).rejects.toThrow('HTTP 429');
   const context = await browser.newContext();

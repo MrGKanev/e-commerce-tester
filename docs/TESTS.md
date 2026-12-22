@@ -2,7 +2,7 @@
 
 ## Rate-limit marker URL minimization — 2026-12-22
 
-New HTTP 429 marker files omit the request URL while retaining the timestamp and `Retry-After` consumed by the scheduler. A local HTTP fixture sends a request with a private canary query, checks the marker fields and verifies the rate-limit guard still stops further work. The existing expected-failure/skip pacing contract remains in place. Old markers are not rewritten and the response header itself remains unfiltered; this is not a guarantee about other artifacts. [Privacy scope](ARTIFACT-PRIVACY.md#rate-limit-markers).
+New HTTP 429 marker files omit the request URL and normalize `Retry-After` into an absolute deadline consumed by the scheduler. Numeric delays round up to a millisecond; invalid or unrepresentable headers become null and use configured backoff. A local HTTP fixture sends a request with a private canary query, checks the marker fields and verifies the rate-limit guard still stops further work. The existing expected-failure/skip pacing contract remains in place. Fixtures cover a fractional delay, an HTTP date, invalid/oversized text and scheduler compatibility. Old markers are not rewritten; this is not a guarantee about other artifacts. [Privacy scope](ARTIFACT-PRIVACY.md#rate-limit-markers).
 
 ## Missing notification record recovery — 2026-12-22
 

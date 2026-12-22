@@ -83,6 +83,7 @@ test('rate limit honors both Retry-After formats, exponential backoff and shared
     'alias',
   );
   assert.equal(state.origins[sites[0].url].blockedUntil, 100000000);
+  assert.equal(model.retryAfterTime(new Date(100000000).toISOString(), 2000), 100000000);
   assert.equal(model.applyRateLimit(state, sites[0].url, raw, cfg, 3000, 'a'), false);
   const next = model.nextJob(state, cfg);
   assert.equal(next.site, 'b');

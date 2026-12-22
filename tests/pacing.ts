@@ -55,11 +55,24 @@ export function assertNotLimited(): void {
     throw new Error('Store returned HTTP 429; remaining store requests are stopped. Retry later.');
 }
 
+// Persist a deadline, not arbitrary response-header text. Rounding up avoids
+// shortening a fractional delay; invalid/unrepresentable values use backoff.
+function retryDeadline(value: string | null, observedAt: number): string | null {
+  if (!value?.trim()) return null;
+  const text = value.trim();
+  const deadline = /^\d+(?:\.\d+)?$/.test(text)
+    ? observedAt + Number(text) * 1000
+    : Date.parse(text);
+  if (!Number.isFinite(deadline) || Math.abs(deadline) > 8640000000000000) return null;
+  return new Date(Math.ceil(deadline)).toISOString();
+}
+
 export function recordRateLimit(status: number, url: string, retryAfter: string | null): void {
   if (status !== 429 || new URL(url).origin !== origin) return;
+  const observedAt = Date.now();
   fs.writeFileSync(
     RATE_LIMIT_FILE,
-    JSON.stringify({ retryAfter, time: new Date().toISOString() }),
+    JSON.stringify({ retryAfter: retryDeadline(retryAfter, observedAt), time: new Date(observedAt).toISOString() }),
   );
 }
 
