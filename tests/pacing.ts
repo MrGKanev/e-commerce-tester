@@ -59,7 +59,7 @@ export function recordRateLimit(status: number, url: string, retryAfter: string 
   if (status !== 429 || new URL(url).origin !== origin) return;
   fs.writeFileSync(
     RATE_LIMIT_FILE,
-    JSON.stringify({ url, retryAfter, time: new Date().toISOString() }),
+    JSON.stringify({ retryAfter, time: new Date().toISOString() }),
   );
 }
 

@@ -1,5 +1,9 @@
 # Test Cases
 
+## Rate-limit marker URL minimization — 2026-12-22
+
+New HTTP 429 marker files omit the request URL while retaining the timestamp and `Retry-After` consumed by the scheduler. A local HTTP fixture sends a request with a private canary query, checks the marker fields and verifies the rate-limit guard still stops further work. The existing expected-failure/skip pacing contract remains in place. Old markers are not rewritten and the response header itself remains unfiltered; this is not a guarantee about other artifacts. [Privacy scope](ARTIFACT-PRIVACY.md#rate-limit-markers).
+
 ## Missing notification record recovery — 2026-12-22
 
 When the last processed run is invoked again and its notification record is absent, monitoring recreates an `unverified` record with the persisted pending count without sending another request. Local receiver fixtures exercise both accepted and lost responses, preserving pending state and leaving existing records untouched. The panel explains that the earlier request may have been processed. This does not automatically retry the same run or prove human acknowledgement. [Details](MONITORING.md#change-notifications).

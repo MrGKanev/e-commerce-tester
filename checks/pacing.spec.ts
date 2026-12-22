@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { test } from '../tests/fixtures';
 import { createServer, type Server } from 'node:http';
 import fs from 'node:fs';
-import { RATE_LIMIT_FILE, paceAPI, paceContext, isLimited, runTraffic } from '../tests/pacing';
+import { RATE_LIMIT_FILE, paceAPI, paceContext, isLimited, assertNotLimited, runTraffic } from '../tests/pacing';
 
 let server: Server;
 const requests: number[] = [];
@@ -13,7 +13,7 @@ test.beforeAll(async () => {
   server = createServer((req, res) => {
     requests.push(Date.now());
     res.setHeader('Content-Type', 'text/html');
-    if (req.url === '/limited') {
+    if (req.url?.split('?')[0] === '/limited') {
       res.statusCode = 429;
       res.setHeader('Retry-After', '60');
     }
@@ -60,6 +60,24 @@ test('shared fixture also paces pages created by Playwright', async ({ page }) =
   expect(requests.length).toBeGreaterThan(count);
   expect(runTraffic.documentRequests).toBe(1);
   expect(runTraffic.apiRequests).toBe(0);
+});
+
+test('rate-limit marker retains retry timing without recording the request URL', async ({ request }) => {
+  paceAPI(request);
+  try {
+    const response = await request.get(`${origin}/limited?token=private-canary-value`);
+    expect(response.status()).toBe(429);
+    const contents = fs.readFileSync(RATE_LIMIT_FILE, 'utf8');
+    const marker = JSON.parse(contents);
+    expect(marker.retryAfter).toBe('60');
+    expect(Number.isFinite(Date.parse(marker.time))).toBe(true);
+    expect(Object.keys(marker).sort()).toEqual(['retryAfter', 'time']);
+    expect(contents).not.toContain('private-canary-value');
+    expect(contents).not.toContain('/limited');
+    expect(() => assertNotLimited()).toThrow('HTTP 429');
+  } finally {
+    fs.rmSync(RATE_LIMIT_FILE, { force: true });
+  }
 });
 
 test('records Retry-After and blocks requests after HTTP 429', async ({ browser, request }) => {

@@ -17,6 +17,10 @@ The shared filter reduces recognized credential/PII exposure in newly written st
 
 The offline reporting config uses the same staging/publication path. Other custom Playwright configs that directly select the built-in JSON reporter do not automatically gain this filter.
 
+## Rate-limit markers
+
+New HTTP 429 marker files retain only the observed `Retry-After` header and timestamp; they no longer contain the request URL, path or query. The original URL is still used in memory to check the store origin. This does not rewrite existing markers, Playwright artifacts, server logs or other reports. `Retry-After` remains an untrusted, unfiltered response header and may itself contain sensitive data; treat these files and backups as sensitive. The scheduler continues to consume the same timing fields.
+
 ## Redaction and retained identity
 
 The filter clones output values; it does not mutate test configuration, execute requests, change status/counts or edit approved security baselines. Exact SHA-256 fingerprints, signature/history hashes, stable scope identifiers, counters and already clean origin strings remain unchanged. URL-like frame/script keys are preserved; they are not interpreted as credential fields.
