@@ -1229,10 +1229,24 @@ function renderMonitoringHistory(group, run) {
     .flatMap(g => g.runs.map(r => ({ group: g, run: r })))
     .filter(item => item.group.id !== group.id);
   const failures = run.scenarios.filter(s => s.outcome === 'failed');
+  const notification = run.notifications;
+  const responseStatus = Number.isInteger(notification.httpStatus) &&
+    notification.httpStatus >= 300 && notification.httpStatus <= 599
+    ? ` (HTTP ${notification.httpStatus})` : '';
+  const failureDetails = new Map([
+    ['configuration', 'Webhook configuration is invalid; events remain queued.'],
+    ['http-response', `The webhook returned a non-success response${responseStatus}; the receiver may have processed the request. Events remain queued; a later retry may duplicate them.`],
+    ['no-response', 'No usable response was available; the receiver may have processed the request. Events remain queued; a later retry may duplicate them.'],
+    ['state-save', 'The webhook accepted the request, but the delivery state could not be saved. A later retry may duplicate it.'],
+  ]);
+  const deliveryDetails = notification.status === 'delivered'
+    ? 'The webhook accepted the request; human acknowledgement is not verified.'
+    : notification.status === 'failed'
+      ? failureDetails.get(notification.failureKind) || 'Delivery failed; the cause was not recorded.' : '';
   $('#monitoring-history').innerHTML =
     `<div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-base font-semibold">Trends for the selected check scope</h2><button id="pin-report" class="${button('quiet')}" aria-pressed="${run.pinned}">${run.pinned ? 'Unpin report' : 'Keep this report'}</button></div><p class="text-sm text-slate-600">Up to 30 comparable runs. LCP is the median of measured synthetic documents; missing values remain unmeasured.</p><div class="grid gap-4 md:grid-cols-2">${chart('Pass rate', 'passRate', '%')}${chart('Synthetic LCP', 'lcp', ' ms')}</div>
   <details><summary class="cursor-pointer rounded text-sm font-semibold ${focusRing}">Trend values</summary><div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead><tr><th class="p-2">Run</th><th class="p-2">Pass rate</th><th class="p-2">Coverage</th><th class="p-2">LCP (ms)</th></tr></thead><tbody>${history.map(r => `<tr><td class="p-2">${escapeHTML(r.id)}</td><td class="p-2">${r.passRate ?? 'Unmeasured'}</td><td class="p-2">${r.coverage ?? 'Unmeasured'}</td><td class="p-2">${r.lcp ?? 'Unmeasured'}</td></tr>`).join('')}</tbody></table></div></details>
-  <p class="text-sm text-slate-700">Notification delivery: ${escapeHTML(run.notifications.status || 'No delivery record')}${run.notifications.suppressed ? ' · Maintenance suppression' : ''}</p>
+  <p class="text-sm text-slate-700">Notification delivery: ${escapeHTML(notification.status || 'No delivery record')}${notification.suppressed ? ' · Maintenance suppression' : ''}${deliveryDetails ? ` · ${escapeHTML(deliveryDetails)}` : ''}</p>
   ${failures.map(s => `<p class="text-sm text-red-800">${escapeHTML(s.classification)}: ${escapeHTML(s.name)}</p>`).join('')}
   ${['added', 'removed'].map(key => (run.scriptChanges[key] || []).map(url => `<p class="break-all text-sm text-slate-700">Script ${key}: ${escapeHTML(url)}</p>`).join('')).join('')}
   <label class="${labelClass}">Compare selected production run with candidate<select id="comparison-candidate" class="${inputClass}"><option value="">Select a saved candidate run</option>${candidates.map((item, index) => `<option value="${index}">${escapeHTML(item.group.name)} · ${escapeHTML(item.run.id)}</option>`).join('')}</select></label><div id="comparison-result" role="status" class="space-y-2 text-sm"></div>`;

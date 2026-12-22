@@ -1,5 +1,9 @@
 # Test Cases
 
+## Notification delivery diagnostics — 2026-12-22
+
+Monitoring retains failed events for the next comparable run and records whether configuration was invalid, a non-success HTTP response was received, no usable response was available, or delivery-state persistence failed after acceptance. The Reports panel presents the reason and the possibility of duplicate processing; an accepted HTTP request does not verify human acknowledgement. Owned receiver fixtures cover HTTP 429, a request observed before the connection drops, later retry, invalid configuration and state-write failure. No real channel was contacted. The complete on-call delivery and acknowledgement contract in [TODO 20](../todo.md) remains open. [Monitoring behavior](MONITORING.md#change-notifications).
+
 ## Field ownership and forms regression — 2026-12-22
 
 The existing required-field ownership and form-purpose specs passed all 120 executions across five Docker browser profiles. These regressions exercise authored/replaced values, field ownership, autocomplete purpose, select restoration and redacted report evidence. Together with the separately recorded announcement fixtures, this completes the deferred local five-profile verification of those three specs; it does not establish real autofill, assistive-technology speech or safe successful submission. [Scope and limitations](MODERN-WEB.md#field-ownership-and-forms-regression--2026-12-22).

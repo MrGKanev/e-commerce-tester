@@ -64,28 +64,51 @@ async function processRun(runDir, options = {}, env = process.env) {
     status: suppressed ? 'suppressed' : options.enabled ? 'no-changes' : 'disabled',
   };
   if (options.enabled && deliverable.length && !suppressed) {
+    let endpoint;
     try {
-      const endpoint = new URL(env[options.webhookEnv || 'MONITORING_WEBHOOK_URL']);
+      endpoint = new URL(env[options.webhookEnv || 'MONITORING_WEBHOOK_URL']);
       if (
         !['http:', 'https:'].includes(endpoint.protocol) ||
         endpoint.username ||
         endpoint.password
       )
         throw new Error('Invalid webhook URL');
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        redirect: 'error',
-        signal: AbortSignal.timeout(10000),
-        headers: { 'Content-Type': 'application/json' },
-        body: stringifyArtifact(payload),
-      });
-      if (!response.ok) throw new Error(`Webhook HTTP ${response.status}`);
-      delivery.status = 'delivered';
-      state.pending = pending.filter(event => !deliverable.includes(event));
-      write(stateFile, state);
     } catch {
       delivery.status = 'failed';
-      delivery.error = 'Webhook delivery failed; check endpoint configuration and receiver logs.';
+      delivery.failureKind = 'configuration';
+      delivery.error = 'Webhook configuration is invalid; pending events remain queued.';
+    }
+    if (endpoint && !delivery.failureKind) {
+      let response;
+      try {
+        response = await fetch(endpoint, {
+          method: 'POST',
+          redirect: 'error',
+          signal: AbortSignal.timeout(10000),
+          headers: { 'Content-Type': 'application/json' },
+          body: stringifyArtifact(payload),
+        });
+      } catch {
+        delivery.status = 'failed';
+        delivery.failureKind = 'no-response';
+        delivery.error = 'No usable HTTP response was available; the receiver may have processed the request.';
+      }
+      if (response && !response.ok) {
+        delivery.status = 'failed';
+        delivery.failureKind = 'http-response';
+        delivery.httpStatus = response.status;
+        delivery.error = 'Webhook returned a non-success HTTP response; pending events remain queued.';
+      } else if (response) {
+        state.pending = pending.filter(event => !deliverable.includes(event));
+        try {
+          write(stateFile, state);
+          delivery.status = 'delivered';
+        } catch {
+          delivery.status = 'failed';
+          delivery.failureKind = 'state-save';
+          delivery.error = 'Webhook accepted the request, but the delivery state could not be saved.';
+        }
+      }
     }
   }
   write(path.join(runDir, 'notifications.json'), delivery);

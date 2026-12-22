@@ -122,6 +122,83 @@ test('webhook delivery retries after failure and maintenance, records recovery a
   assert.equal(messages[2].events[0].state, 'recovered');
   assert.match(messages[2].reportUrl, /^https:\/\/reports.example.test\/reports\/shop\//);
 });
+test('notification records configuration, HTTP and missing-response failures without losing pending events', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'notification-diagnostics-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  let mode = 'http';
+  const received = [];
+  const server = http.createServer(async (request, response) => {
+    let body = '';
+    for await (const chunk of request) body += chunk;
+    received.push(JSON.parse(body));
+    if (mode === 'lost') return request.socket.destroy();
+    response.writeHead(mode === 'http' ? 429 : 204);
+    response.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const endpoint = `http://127.0.0.1:${server.address().port}/private-webhook`;
+  async function run(id, webhook) {
+    const dir = path.join(root, 'shop', id);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'run-metadata.json'), JSON.stringify({
+      phase: 'finished', mode: 'smoke', site: { slug: 'shop' }, scenarios: [scenario('failed')],
+    }));
+    await processRun(dir, { enabled: true }, { MONITORING_WEBHOOK_URL: webhook });
+    return JSON.parse(fs.readFileSync(path.join(dir, 'notifications.json')));
+  }
+  const invalid = await run('one', 'http://private-user:private-password@example.test/');
+  assert.equal(invalid.failureKind, 'configuration');
+  assert.equal(invalid.status, 'failed');
+  assert.equal(received.length, 0);
+  const rejected = await run('two', endpoint);
+  assert.equal(rejected.failureKind, 'http-response');
+  assert.equal(rejected.httpStatus, 429);
+  assert.deepEqual(received[0].events.map(event => event.state), ['new', 'confirmed']);
+  mode = 'lost';
+  const lost = await run('three', endpoint);
+  assert.equal(lost.failureKind, 'no-response');
+  assert.equal(lost.status, 'failed');
+  assert.ok(received.length >= 2, 'receiver observed a request before the response was lost');
+  mode = 'ok';
+  const delivered = await run('four', endpoint);
+  assert.equal(delivered.status, 'delivered');
+  assert.equal(delivered.failureKind, undefined);
+  assert.deepEqual(received.at(-1).events.map(event => event.state), ['new', 'confirmed']);
+  for (const result of [invalid, rejected, lost, delivered])
+    assert.doesNotMatch(JSON.stringify(result), /private-user|private-password|private-webhook/);
+});
+test('notification records accepted response when saving delivery state fails', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'notification-state-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const server = http.createServer((request, response) => {
+    request.resume();
+    request.on('end', () => { response.writeHead(204); response.end(); });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const dir = path.join(root, 'shop', 'one');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'run-metadata.json'), JSON.stringify({
+    phase: 'finished', mode: 'smoke', site: { slug: 'shop' }, scenarios: [scenario('failed')],
+  }));
+  const rename = fs.renameSync;
+  let stateWrites = 0;
+  t.mock.method(fs, 'renameSync', (source, target) => {
+    if (target.includes(`${path.sep}.monitoring${path.sep}`) && ++stateWrites === 2)
+      throw new Error('simulated write failure');
+    return rename(source, target);
+  });
+  await processRun(dir, { enabled: true }, {
+    MONITORING_WEBHOOK_URL: `http://127.0.0.1:${server.address().port}/`,
+  });
+  const delivery = JSON.parse(fs.readFileSync(path.join(dir, 'notifications.json')));
+  assert.equal(delivery.status, 'failed');
+  assert.equal(delivery.failureKind, 'state-save');
+  const stateDir = path.join(root, 'shop', '.monitoring');
+  const stateFile = fs.readdirSync(stateDir).find(name => name.endsWith('.json'));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(stateDir, stateFile))).pending.length, 1);
+});
 test('script drift uses a successful inventory and preserves its baseline when collection is skipped', async t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'script-drift-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

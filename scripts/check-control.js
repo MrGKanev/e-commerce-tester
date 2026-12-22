@@ -239,6 +239,11 @@ const { digest, approved } = require('./visual-baselines');
         path.join(reportDir, '../run-metadata.json'),
         JSON.stringify({ phase: 'finished', mode: 'smoke' }),
       );
+      fs.writeFileSync(path.join(reportDir, '../notifications.json'), JSON.stringify(
+        content === 'Latest report'
+          ? { status: 'failed', failureKind: 'http-response', httpStatus: 429 }
+          : { status: 'delivered' },
+      ));
     }
     await page.getByLabel('Store name', { exact: true }).fill('Unsaved store edit');
     await page.getByRole('link', { name: 'Reports', exact: true }).click();
@@ -248,6 +253,23 @@ const { digest, approved } = require('./visual-baselines');
       .getByRole('button', { name: /Updated Shop/ })
       .click();
     await expect(page.locator('#report-list').getByRole('button')).toHaveCount(2);
+    await expect(page.locator('#monitoring-history')).toContainText('HTTP 429');
+    await expect(page.locator('#monitoring-history')).toContainText('receiver may have processed');
+    const notificationFile = path.join(reportRoot, storeId, '2026-10-09_10-00-00-001', 'notifications.json');
+    for (const [failureKind, text] of [
+      ['configuration', 'Webhook configuration is invalid'],
+      ['no-response', 'No usable response was available'],
+      ['state-save', 'A later retry may duplicate it'],
+      ['unknown', 'Delivery failed; the cause was not recorded'],
+      ['__proto__', 'Delivery failed; the cause was not recorded'],
+    ]) {
+      fs.writeFileSync(notificationFile, JSON.stringify({ status: 'failed', failureKind }));
+      await page.locator('#refresh-reports').click();
+      await expect(page.locator('#monitoring-history')).toContainText(text);
+    }
+    fs.writeFileSync(notificationFile, JSON.stringify({ status: 'failed', failureKind: 'http-response', httpStatus: 429 }));
+    await page.locator('#refresh-reports').click();
+    await expect(page.locator('#monitoring-history')).toContainText('HTTP 429');
     await expect(
       page
         .frameLocator('#report-frame')
@@ -259,6 +281,7 @@ const { digest, approved } = require('./visual-baselines');
         .frameLocator('#report-frame')
         .getByRole('heading', { name: 'Older report', exact: true }),
     ).toBeVisible();
+    await expect(page.locator('#monitoring-history')).toContainText('human acknowledgement is not verified');
     assert.equal(context.pages().length, 1, 'Reports must not open another tab');
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
@@ -361,12 +384,22 @@ const { digest, approved } = require('./visual-baselines');
     await expect(
       page.getByText('Trends for the selected check scope', { exact: true }),
     ).toBeVisible();
+    await expect(page.locator('#monitoring-history')).toContainText('HTTP 429');
     await page.setViewportSize({ width: 1280, height: 900 });
+    if (process.env.CONTROL_SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.CONTROL_SCREENSHOT_DIR, { recursive: true });
+      await page.locator('#monitoring-history').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.CONTROL_SCREENSHOT_DIR, 'notification-desktop.png'), fullPage: true });
+    }
     await page.screenshot({
       path: path.join(os.tmpdir(), 'store-control-monitoring-desktop.png'),
       fullPage: true,
     });
     await page.setViewportSize({ width: 390, height: 844 });
+    if (process.env.CONTROL_SCREENSHOT_DIR) {
+      await page.locator('#monitoring-history').scrollIntoViewIfNeeded();
+      await page.screenshot({ path: path.join(process.env.CONTROL_SCREENSHOT_DIR, 'notification-mobile.png'), fullPage: true });
+    }
     fs.rmSync(path.join(reportRoot, 'candidate-fixture'), { recursive: true, force: true });
     const visualAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa'])
