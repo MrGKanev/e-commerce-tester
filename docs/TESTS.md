@@ -1,5 +1,9 @@
 # Test Cases
 
+## Selection fixture calibration — 2026-12-22
+
+The passive selection and owned listbox keyboard specs passed all 420 executions across five Docker browser profiles. The fixtures cover selection semantics, ambiguous ownership, privacy and keyboard behavior, including selection-following-focus that commits despite network quarantine. The latter is a reason to retain the passive production boundary: safe live-store interaction and restoration remain unverified. No rule, severity or guide classification changed. [Scope and remaining work](MODERN-WEB.md#selection-fixture-calibration--2026-12-22).
+
 ## Autoplay fixture calibration — 2026-12-22
 
 All 65 executions of the 13 owned carousel autoplay cases passed across five Docker browser profiles. The cases distinguish keyboard pause/resume, inert or label-only controls, reduced-motion changes, queued work and a replaced control. The shared teardown originally timed out because the fixture clock was paused; each test now resumes it before context teardown. The production inspector still leaves autoplay unverified and does not activate rotation controls. Controlled timers and local fixtures do not establish live-store, real-device or assistive-technology behavior. [Scope and remaining work](MODERN-WEB.md#autoplay-and-ime-shortcut-calibration--2026-12-22).
