@@ -1,5 +1,9 @@
 # Test Cases
 
+## Consent fixture calibration — 2026-12-22
+
+All 100 executions of the 20 owned consent calibration cases passed across five Docker browser profiles. They exercise configured hostname matching, lookalike exclusions, locally intercepted transports, rejection persistence and listener cleanup. Absence of a configured match does not prove that no transfer occurred or that a store complies with privacy law; unconfigured and proxied traffic and broader consent windows remain open. No production rule or guide classification changed. [Scope and remaining work](MODERN-WEB.md#consent-fixture-calibration--2026-12-22).
+
 ## Selection fixture calibration — 2026-12-22
 
 The passive selection and owned listbox keyboard specs passed all 420 executions across five Docker browser profiles. The fixtures cover selection semantics, ambiguous ownership, privacy and keyboard behavior, including selection-following-focus that commits despite network quarantine. The latter is a reason to retain the passive production boundary: safe live-store interaction and restoration remain unverified. No rule, severity or guide classification changed. [Scope and remaining work](MODERN-WEB.md#selection-fixture-calibration--2026-12-22).
