@@ -1,5 +1,9 @@
 # Test Cases
 
+## Session and origin fixture calibration — 2026-12-22
+
+The owned session analytics and origin/message specs passed all 385 executions across five Docker browser profiles. Synthetic lifecycle cases exercise consent, fallback, cancellation and controlled requests; origin fixtures exercise URL parsing and locally owned messaging peers. These are fixture contracts, not production telemetry or a live-store verdict. Actual OS termination, native delivery, opaque identity across navigation and live messaging remain unverified. No production rule or guide classification changed. [Scope and limitations](MODERN-WEB.md#session-and-origin-fixture-calibration--2026-12-22).
+
 ## Sort state on header buttons — 2026-12-22
 
 The passive table inspector now emits the existing `table-sort-header` warning when a rendered, directly nested native button on a sampled semantic header carries `aria-sort`. It scans at most 200 direct children per table and reports truncation; ambiguous roles, wrapped descendants and unsampled content remain unverified. No control is activated and values and labels are excluded from evidence. The owned sort semantics, keyboard and data-widget specs passed 445 executions across five Docker browser profiles. The shared attachment fixture verifies propagation and redaction. [Rule scope, sources and limitations](MODERN-WEB.md#sort-state-on-header-buttons--2026-12-22).
