@@ -1352,3 +1352,8 @@ The existing [passive selection](../checks/modern-web-selection.spec.ts) and [ow
 ## Consent fixture calibration — 2026-12-22
 
 The existing [owned consent calibration](../checks/modern-web-consent-calibration.spec.ts) passed all 100 executions across Desktop and Mobile Chrome, Firefox, WebKit and Mobile WebKit in the pinned Docker checks service. Its 20 cases exercise configured host and subdomain matching, hostname lookalikes, pre-choice fetch/beacon/image/frame observations, rejection reload behavior and listener cleanup. Fixture traffic is locally intercepted. The test only observes configured hosts and bounded phases: unconfigured or first-party-proxied transfers, complete consent timing and legal compliance remain unverified. No production rule, severity or guide classification changed. [Remaining priorities](MODERN-WEB-PRIORITIES.md).
+
+
+## Navigation ownership fixture calibration — 2026-12-22
+
+The existing [disclosure navigation](../checks/modern-web-disclosure-nav.spec.ts) and [ownership](../checks/modern-web-disclosure-nav-ownership.spec.ts) specs passed all 320 executions across Desktop and Mobile Chrome, Firefox, WebKit and Mobile WebKit in the pinned Docker checks service. These owned cases cover eligibility, associations and bounded link inventory; DOM replacement and focus changes; blocked requests; listener cleanup; keyboard opening, Tab and Escape; and production coordinator evidence and early exits. No real store was contacted. Native/modal drawers, arbitrary delayed application changes, broader shadow/iframe interactions, real-device focus policy and assistive-technology speech remain unverified. No production rule, severity or guide classification changed. [Remaining priorities](MODERN-WEB-PRIORITIES.md).

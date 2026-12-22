@@ -1,5 +1,9 @@
 # Test Cases
 
+## Navigation ownership calibration — 2026-12-22
+
+All 320 executions of the existing disclosure navigation and ownership specs passed across five Docker browser profiles. The local cases cover keyboard navigation, association and eligibility boundaries, changing ownership, focus transfers, blocked dependencies, listener cleanup and the production probe's evidence and early-exit paths. These bounded fixtures do not establish native or modal drawer behavior, arbitrary delayed transitions, real-device focus policy or assistive-technology speech. No rule or guide classification changed. [Scope and remaining work](MODERN-WEB.md#navigation-ownership-fixture-calibration--2026-12-22).
+
 ## Consent fixture calibration — 2026-12-22
 
 All 100 executions of the 20 owned consent calibration cases passed across five Docker browser profiles. They exercise configured hostname matching, lookalike exclusions, locally intercepted transports, rejection persistence and listener cleanup. Absence of a configured match does not prove that no transfer occurred or that a store complies with privacy law; unconfigured and proxied traffic and broader consent windows remain open. No production rule or guide classification changed. [Scope and remaining work](MODERN-WEB.md#consent-fixture-calibration--2026-12-22).
