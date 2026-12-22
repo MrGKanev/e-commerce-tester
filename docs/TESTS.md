@@ -1,5 +1,9 @@
 # Test Cases
 
+## Field ownership and forms regression — 2026-12-22
+
+The existing required-field ownership and form-purpose specs passed all 120 executions across five Docker browser profiles. These regressions exercise authored/replaced values, field ownership, autocomplete purpose, select restoration and redacted report evidence. Together with the separately recorded announcement fixtures, this completes the deferred local five-profile verification of those three specs; it does not establish real autofill, assistive-technology speech or safe successful submission. [Scope and limitations](MODERN-WEB.md#field-ownership-and-forms-regression--2026-12-22).
+
 ## Navigation link ancestry safety — 2026-12-22
 
 The disclosure inspector now retains the parent chain of each sampled navigation link and stops as unverified when a link or its wrapper is reparented. Chains are limited to 50 intermediate elements per link; a deeper chain stops the sample before Tab. The locally owned navigation specs passed 360 executions across five Docker browser profiles, including direct-link and wrapper movement and 50/51 depth boundaries. Changes between snapshots and unrelated application state remain unverified. [Scope and sources](MODERN-WEB.md#navigation-link-ancestry-safety--2026-12-22).
