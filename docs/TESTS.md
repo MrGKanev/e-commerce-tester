@@ -1,5 +1,9 @@
 # Test Cases
 
+## Field announcement fixture calibration — 2026-12-22
+
+All 135 executions of the 27 owned field announcement and asynchronous ownership cases passed across five Docker browser profiles. They cover live-region mutations, the 20-record bound, queued changes to the field and observer cleanup. DOM mutation does not prove a field caused an announcement or that assistive technology spoke it; real speech and safe live-store submission remain unverified. No production rule or guide classification changed. [Scope and remaining work](MODERN-WEB.md#field-announcement-fixture-calibration--2026-12-22).
+
 ## Navigation ownership calibration — 2026-12-22
 
 All 320 executions of the existing disclosure navigation and ownership specs passed across five Docker browser profiles. The local cases cover keyboard navigation, association and eligibility boundaries, changing ownership, focus transfers, blocked dependencies, listener cleanup and the production probe's evidence and early-exit paths. These bounded fixtures do not establish native or modal drawer behavior, arbitrary delayed transitions, real-device focus policy or assistive-technology speech. No rule or guide classification changed. [Scope and remaining work](MODERN-WEB.md#navigation-ownership-fixture-calibration--2026-12-22).
