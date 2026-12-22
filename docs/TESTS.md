@@ -1,5 +1,13 @@
 # Test Cases
 
+## Autoplay fixture calibration — 2026-12-22
+
+All 65 executions of the 13 owned carousel autoplay cases passed across five Docker browser profiles. The cases distinguish keyboard pause/resume, inert or label-only controls, reduced-motion changes, queued work and a replaced control. The shared teardown originally timed out because the fixture clock was paused; each test now resumes it before context teardown. The production inspector still leaves autoplay unverified and does not activate rotation controls. Controlled timers and local fixtures do not establish live-store, real-device or assistive-technology behavior. [Scope and remaining work](MODERN-WEB.md#autoplay-and-ime-shortcut-calibration--2026-12-22).
+
+## IME shortcut calibration — 2026-12-22
+
+All 220 executions of the 44 owned search and textarea shortcut cases passed across Desktop and Mobile Chrome, Firefox, WebKit and Mobile WebKit in the pinned Docker checks service. These compare guarded, flag-only and unguarded example handlers, composition flags and legacy key code, repeated sessions, native Enter, explicit submission and Shift+Enter. Synthetic composition events do not establish OS IME behavior or a store verdict; actual devices and a safe live-store contract remain open. No production rule or guide classification changed. [Priority and remaining work](MODERN-WEB-PRIORITIES.md).
+
 ## Owned IME and performance calibration
 
 The owned IME fixtures compare safe and premature Enter handlers using untrusted composition/key events, including the composition lifecycle and legacy key code. The local form prevents navigation; this does not exercise OS IME or add a live-store verdict. Vitals fixtures separately check delayed same-origin image LCP components, explicit missing resource timing and unmeasured latency for programmatic work without a qualifying user event. No new production metrics or rule IDs are introduced. See [scope and limitations](MODERN-WEB.md#ime-and-performance-fixture-calibration).

@@ -7,6 +7,12 @@ import { test, expect } from '../tests/fixtures';
 import { prepareInteractionProbe } from '../tests/modern-web-interactions';
 import { inspectCarousels } from '../tests/modern-web-carousel';
 
+// The shared context teardown flushes page metrics using timers. Unpause the
+// fixture clock first, including when a test assertion fails.
+test.afterEach(async ({ page }) => {
+  await page.clock.resume();
+});
+
 type Behavior =
   | 'working'
   | 'label-only'
